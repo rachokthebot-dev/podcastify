@@ -90,7 +90,7 @@ def run(engine: str) -> np.ndarray:
         return per_line(lambda l: collect(m.generate(l["text"], ref_audio=r[l["speaker"]])))
     if engine == "higgs":
         r = refs()
-        m = load_model("bosonai/higgs-audio-v3-tts-4b")
+        m = load_model("Reza2kn/Higgs-Audio-v3-TTS-4bit-MLX")  # community MLX conversion: bosonai weights need torch
         return per_line(lambda l: collect(m.generate(l["text"], ref_audio=r[l["speaker"]], ref_text=REF_TEXT[l["speaker"]],
                                                      temperature=0.8, max_new_tokens=2048, seed=7)))
     if engine == "qwen3":
