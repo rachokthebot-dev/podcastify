@@ -135,18 +135,28 @@ def build(cfg: dict, title: str, author: str, secs: list[dict], log=print) -> di
             log(f"  chapter {n + 1}: missing {len(miss)}/{len(want)} specifics, retrying: {miss}")
             extra = ("IMPORTANT: a previous draft left out these details from the article. Work every one of them in "
                      "naturally: " + ", ".join(miss))
-            lines2 = ask(cfg, prompt("chapter", extra=extra, **args),
-                         {"type": "object", "properties": {"lines": LINES}, "required": ["lines"]})["lines"]
-            miss2 = missing(src, " ".join(l["text"] for l in lines2))
-            if len(miss2) < len(miss):
-                lines, miss = lines2, miss2
+            try:
+                lines2 = ask(cfg, prompt("chapter", extra=extra, **args),
+                             {"type": "object", "properties": {"lines": LINES}, "required": ["lines"]}, retries=1)["lines"]
+                miss2 = missing(src, " ".join(l["text"] for l in lines2))
+                if len(miss2) < len(miss):
+                    lines, miss = lines2, miss2
+            except RuntimeError as e:   # an optional improvement; keep the first draft
+                log(f"  chapter {n + 1}: coverage retry failed ({e}), keeping first draft")
         if _words(lines) > 1.2 * words:   # models overshoot length budgets; tighten without losing specifics
             before = _words(lines)
             dialogue = "\n".join(f'{l["speaker"].upper()}: {l["text"]}' for l in lines)
-            short = ask(cfg, prompt("tighten", words=words, current=before, chapter=c["title"], dialogue=dialogue,
-                                    **names), {"type": "object", "properties": {"lines": LINES}, "required": ["lines"]})["lines"]
-            miss_s = missing(src, " ".join(l["text"] for l in short))
-            if len(miss_s) <= len(miss) + max(1, len(want) // 10):
+            try:
+                short = ask(cfg, prompt("tighten", words=words, current=before, chapter=c["title"], dialogue=dialogue,
+                                        **names), {"type": "object", "properties": {"lines": LINES}, "required": ["lines"]},
+                            retries=1)["lines"]
+            except RuntimeError as e:
+                log(f"  chapter {n + 1}: tighten failed ({e}), keeping long version")
+                short = None
+            miss_s = missing(src, " ".join(l["text"] for l in short)) if short else None
+            if short is None:
+                pass
+            elif len(miss_s) <= len(miss) + max(1, len(want) // 10):
                 lines, miss = short, miss_s
                 log(f"  chapter {n + 1}: tightened {before} -> {_words(lines)} words")
             else:
