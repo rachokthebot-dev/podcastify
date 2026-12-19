@@ -104,8 +104,10 @@ def run(engine: str) -> np.ndarray:
         audio, sr = collect(m.generate(script, ref_audio=[r["host"], r["guest"]], cfg_scale=1.3))
         audio = to_sr(audio, sr)
         return audio / np.abs(audio).max() * 0.8                    # one pass: the model makes its own pauses
-    if engine == "phonon":
-        voice = {"host": "Miles", "guest": "Harper"}   # Phonon 31M (public); the new 4.5-13M repos are gated
+    if engine.startswith("phonon"):
+        # phonon or phonon:Host:Guest (Phonon 31M, public; the new 4.5-13M repos are gated)
+        _, host, guest = (engine.split(":") + ["Miles", "Harper"])[:3] if ":" in engine else ("", "Miles", "Harper")
+        voice = {"host": host, "guest": guest}
 
         def gen(l):
             with tempfile.TemporaryDirectory() as d:
@@ -118,15 +120,15 @@ def run(engine: str) -> np.ndarray:
     raise SystemExit(f"unknown engine {engine}")
 
 
-def combine():
+def combine(only=None, name="episode"):
     from mlx_audio.tts.utils import load_model
-    done = [e for e in ENGINES if (OUT / f"{e}.wav").exists()]
+    done = [e for e in (only or ENGINES) if (OUT / f"{e}.wav").exists()]
     rng = random.Random(20261219)
     order = done[:]
     rng.shuffle(order)
     labels = "ABCDEFG"
     key = {labels[i]: e for i, e in enumerate(order)}
-    (OUT / "key.json").write_text(json.dumps(key, indent=2))       # don't open before listening :)
+    (OUT / f"key-{name}.json").write_text(json.dumps(key, indent=2))       # don't open before listening :)
     announcer = load_model("prince-canuma/Kokoro-82M")
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from podcastify.tts import chime
@@ -151,7 +153,7 @@ def combine():
         push(np.zeros(int(SR * 0.6), dtype=np.float32))
         push(sf.read(OUT / f"{e}.wav", dtype="float32")[0])
         push(np.zeros(int(SR * 1.0), dtype=np.float32))
-    ep = OUT / "episode"
+    ep = OUT / name
     ep.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory() as d:
         wav, meta = Path(d) / "a.wav", Path(d) / "m.txt"
@@ -169,11 +171,13 @@ def combine():
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--engine", choices=ENGINES)
+    ap.add_argument("--engine", help=f"one of {ENGINES}, or phonon:Host:Guest")
     ap.add_argument("--combine", action="store_true")
+    ap.add_argument("--only", nargs="+", help="engines to include in --combine (default: all rendered)")
+    ap.add_argument("--name", default="episode", help="output folder name under the bake-off dir for --combine")
     a = ap.parse_args()
     if a.combine:
-        combine()
+        combine(a.only, a.name)
     else:
         audio = run(a.engine)
         sf.write(OUT / f"{a.engine}.wav", audio, SR)
