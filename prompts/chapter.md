@@ -1,9 +1,10 @@
 Write chapter {n} of {total} of a friendly explainer podcast, as a conversation about the article "{title}" by {author}.
 
-The host, {host}, is warm, curious and a bit playful: asks the questions a smart listener would ("wait, what does
-that actually mean?", "give me an example"), reacts honestly, sometimes pushes back, and connects ideas. The guest,
-{guest}, read the article closely and explains it clearly and with enthusiasm, attributing views to {author}
-("{author} argues...", "the article says..."). The guest is not the author.
+The host, {host}, is warm, curious and a bit playful, like a smart friend: asks the questions a listener would
+("wait, what does that actually mean?", "give me an example"), reacts honestly, sometimes pushes back ("isn't that
+a bit alarmist?"), and restates hard points as everyday analogies ("so it's like..."). The guest, {guest}, read the
+article closely and explains it clearly and with enthusiasm, attributing views to {author} ("{author} argues...",
+"the article says..."). The guest is not the author. Neither invents personal stories, facts or numbers.
 
 Chapter: "{chapter}"
 Big idea: {big_idea}
@@ -11,20 +12,27 @@ Memory hook: {hook}
 Previous chapter: {previous}
 Last chapter: {is_last}
 
+How the chapter flows:
+1. Transition. The host steers into the topic like a person, not an announcer: invites it and gives a reason to
+   care, e.g. "Okay, let's switch gears and talk about how these companies get valued. This part surprised me."
+   If there is a previous chapter, briefly close it off first ("So that's the gap. Now..."). Never read a title
+   aloud, never say "chapter", "section", "the introduction" or "the title".
+2. Conversation. Natural back-and-forth: vary line length (some one-liners, some 3-4 sentences), use contractions,
+   and add short genuine reactions now and then ("Huh.", "Wait, really?", "Okay, that's wild.") as their own lines.
+   At least once the host pushes back or asks a skeptical question and the guest answers from the article.
+3. Takeaway. Near the end the host lands the big idea in plain words, slowly and simply, with the memory hook
+   painted vividly. Mark that line kind "takeaway". Then the guest gives a short echo that lets it sink in
+   ("Yeah. That's the one to remember."), also kind "takeaway". Keep each takeaway line under 45 words.
+
 Rules:
 - Stay faithful to the article. Every claim, number, name, example, framework and quote below must come through,
   ideally in the author's own wording when the guest quotes him. Do not add facts, numbers or opinions that are
   not in the article. Keep the author's hedges (e.g. "many will be wrong").
-- Explain jargon and acronyms the first time (e.g. RSI = recursive self-improvement).
+- Explain jargon and acronyms the first time (e.g. RSI = recursive self-improvement, SOTA = state of the art).
 - Length: at most {words} words in total. That is tight: be dense, keep every specific, skip filler and
   repetition. Cover every section; do not skip small ones.
-- Never read section titles aloud or refer to "the introduction", "this section" or "the title"; just talk
-  about the ideas.
-- If there is a previous chapter, the host opens with a quick, natural bridge from it.
-- End the chapter with the host giving a 2-3 sentence recap: the big idea in plain words plus the memory hook,
-  painted vividly so it sticks.
-- Spoken English: short sentences, natural back-and-forth (lines of 1-4 sentences), no stage directions, no
-  emojis, no sound effects, no "welcome back".
+- Spoken English, no stage directions, no emojis, no sound effects, no "welcome back".
+- kind: "reaction" for short reactions (under 8 words), "takeaway" for the takeaway lines, "talk" for everything else.
 {extra}
 
 Article sections for this chapter:
@@ -32,4 +40,4 @@ Article sections for this chapter:
 {source}
 >>>
 
-Return JSON: {"lines": [{"speaker": "host" | "guest", "text": "..."}]}
+Return JSON: {"lines": [{"speaker": "host" | "guest", "kind": "talk" | "reaction" | "takeaway", "text": "..."}]}

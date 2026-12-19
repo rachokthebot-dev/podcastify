@@ -64,8 +64,9 @@ def missing(source: str, spoken: str) -> list[str]:
 
 
 LINES = {"type": "array", "items": {"type": "object", "properties": {
-    "speaker": {"type": "string", "enum": ["host", "guest"]}, "text": {"type": "string"}},
-    "required": ["speaker", "text"]}}
+    "speaker": {"type": "string", "enum": ["host", "guest"]},
+    "kind": {"type": "string", "enum": ["talk", "reaction", "takeaway"]}, "text": {"type": "string"}},
+    "required": ["speaker", "kind", "text"]}}
 
 PLAN_SCHEMA = {
     "type": "object",
@@ -176,20 +177,26 @@ def build(cfg: dict, title: str, author: str, secs: list[dict], log=print) -> di
 
 
 def segments(doc: dict, cfg: dict) -> list[dict]:
-    """Flatten the script into ordered speech segments: {voice, text, pause, chapter?}."""
-    v, plan = cfg["voices"], doc["plan"]
+    """Flatten the script into ordered speech segments: {voice, text, pause, speed, chime, chapter?}.
+
+    Pacing: short gaps after reactions, normal gaps in conversation, and takeaways read a little slower with a
+    long silence after them so they sink in. A chime marks each chapter break.
+    """
+    v, pace, plan = cfg["voices"], cfg["pacing"], doc["plan"]
     voice = {"host": v["host"], "guest": v["guest"]}
     out = []
 
-    def add(lines, chapter=None):
+    def add(lines, chapter=None, chime=False):
         for i, l in enumerate(lines):
-            out.append({"voice": voice[l["speaker"]], "text": l["text"], "pause": 0.35,
-                        "chapter": chapter if i == 0 else None})
-        if out:
-            out[-1]["pause"] = 1.0   # a beat between chapters
+            kind = l.get("kind", "talk")
+            out.append({"voice": voice[l["speaker"]], "text": l["text"], "chapter": chapter if i == 0 else None,
+                        "chime": chime and i == 0,
+                        "speed": v["speed"] * (pace["takeaway_speed"] if kind == "takeaway" else 1.0),
+                        "pause": pace[f"{kind}_pause_s"]})
+        out[-1]["pause"] = max(out[-1]["pause"], pace["chapter_pause_s"])
 
     add(plan["opening"], "Intro")
     for n, c in enumerate(plan["chapters"]):
-        add(c["lines"], f"{n + 1}. {c['title']}")
-    add(plan["recap"], "Recap")
+        add(c["lines"], f"{n + 1}. {c['title']}", chime=True)
+    add(plan["recap"], "Recap", chime=True)
     return out

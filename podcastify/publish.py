@@ -66,20 +66,25 @@ def publish(cfg: dict, ep_dir: Path, log=print) -> str:
     dest = repo / p["secret"]
     dest.mkdir(parents=True, exist_ok=True)
     doc = json.loads((ep_dir / "script.json").read_text())
-    file = ep_dir.name + ".mp3"
+    # Each render gets its own file name (and so its own guid): Podcasts won't refresh an episode it already knows.
+    mtime = (ep_dir / "episode.mp3").stat().st_mtime
+    file = f"{ep_dir.name}-{int(mtime)}.mp3"
+    index = dest / "episodes.json"
+    eps = json.loads(index.read_text()) if index.exists() else []
+    for old in [e for e in eps if e.get("episode", e["file"].removesuffix(".mp3")) == ep_dir.name and e["file"] != file]:
+        (dest / old["file"]).unlink(missing_ok=True)   # replaced render
+    eps = [e for e in eps if e.get("episode", e["file"].removesuffix(".mp3")) != ep_dir.name]
     shutil.copy(ep_dir / "episode.mp3", dest / file)
     if not (dest / "cover.png").exists():
         art.generate(art.SHOW_SCENE, dest / "cover.png")
-    image = file.replace(".mp3", ".png")
+    image = ep_dir.name + ".png"
     if not (dest / image).exists():
         log("  generating episode art")
         art.generate(art.episode_scene(doc), dest / image)
 
-    index = dest / "episodes.json"
-    eps = [e for e in (json.loads(index.read_text()) if index.exists() else []) if e["file"] != file]
-    eps.append({"file": file, "title": doc["title"], "author": doc["author"], "notes": _notes(doc),
+    eps.append({"episode": ep_dir.name, "file": file, "title": doc["title"], "author": doc["author"], "notes": _notes(doc),
                 "image": image, "bytes": (dest / file).stat().st_size, "seconds": _duration(dest / file),
-                "date": (ep_dir / "episode.mp3").stat().st_mtime})
+                "date": mtime})
     index.write_text(json.dumps(eps, indent=2, ensure_ascii=False))
     (dest / "feed.xml").write_text(feed_xml(cfg, eps))
 

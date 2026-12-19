@@ -69,7 +69,7 @@ def main():
     (d / "script.txt").write_text("\n\n".join(
         (f"=== {s['chapter']} ===\n" if s["chapter"] else "") + f"[{s['voice']}] {s['text']}" for s in segs))
     t0 = time.time()
-    dur = tts.render(segs, d / "episode.mp3", doc["title"], doc["author"], cfg["voices"]["speed"])
+    dur = tts.render(segs, d / "episode.mp3", doc["title"], doc["author"])
     print(f"{d / 'episode.mp3'}: {dur / 60:.1f} min audio, rendered in {(time.time() - t0) / 60:.1f} min")
     if not a.no_publish:
         publish.publish(cfg, d)
