@@ -10,23 +10,13 @@ from email.utils import formatdate
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+from . import art
+
 
 def _duration(mp3: Path) -> int:
     out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(mp3)],
                          capture_output=True, text=True, check=True).stdout
     return int(float(out))
-
-
-def _cover(path: Path, title: str):
-    from PIL import Image, ImageDraw, ImageFont
-    img = Image.new("RGB", (1400, 1400), (24, 28, 48))
-    d = ImageDraw.Draw(img)
-    for y in range(1400):   # simple vertical gradient
-        d.line([(0, y), (1400, y)], fill=(24 + y // 28, 28 + y // 40, 48 + y // 14))
-    font = ImageFont.load_default(size=150)
-    for i, line in enumerate(title.split()):
-        d.text((110, 420 + i * 190), line, font=font, fill=(245, 240, 230))
-    img.save(path)
 
 
 def _notes(doc: dict) -> str:
@@ -51,6 +41,7 @@ def feed_xml(cfg: dict, eps: list[dict]) -> str:
       <pubDate>{formatdate(e["date"], usegmt=True)}</pubDate>
       <itunes:duration>{e["seconds"]}</itunes:duration>
       <itunes:author>{escape(e["author"])}</itunes:author>
+      <itunes:image href="{base}/{e.get("image", "cover.png")}"/>
     </item>""")
     return f"""<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
@@ -58,7 +49,7 @@ def feed_xml(cfg: dict, eps: list[dict]) -> str:
     <title>{escape(p["show_title"])}</title>
     <link>{base}/feed.xml</link>
     <language>en</language>
-    <description>Articles turned into learning episodes by podcastify.</description>
+    <description>{escape(p["show_description"])}</description>
     <itunes:author>podcastify</itunes:author>
     <itunes:image href="{base}/cover.png"/>
     <itunes:explicit>false</itunes:explicit>
@@ -78,12 +69,16 @@ def publish(cfg: dict, ep_dir: Path, log=print) -> str:
     file = ep_dir.name + ".mp3"
     shutil.copy(ep_dir / "episode.mp3", dest / file)
     if not (dest / "cover.png").exists():
-        _cover(dest / "cover.png", p["show_title"])
+        art.generate(art.SHOW_SCENE, dest / "cover.png")
+    image = file.replace(".mp3", ".png")
+    if not (dest / image).exists():
+        log("  generating episode art")
+        art.generate(art.episode_scene(doc), dest / image)
 
     index = dest / "episodes.json"
     eps = [e for e in (json.loads(index.read_text()) if index.exists() else []) if e["file"] != file]
     eps.append({"file": file, "title": doc["title"], "author": doc["author"], "notes": _notes(doc),
-                "bytes": (dest / file).stat().st_size, "seconds": _duration(dest / file),
+                "image": image, "bytes": (dest / file).stat().st_size, "seconds": _duration(dest / file),
                 "date": (ep_dir / "episode.mp3").stat().st_mtime})
     index.write_text(json.dumps(eps, indent=2, ensure_ascii=False))
     (dest / "feed.xml").write_text(feed_xml(cfg, eps))

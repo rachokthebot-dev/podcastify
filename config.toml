@@ -21,7 +21,8 @@ url = "http://127.0.0.1:11500/v1/chat/completions"
 model = "qwen4"
 
 [publish]
-show_title = "Article Podcasts"
+show_title = "Open Tabs"
+show_description = "The articles you meant to read, talked through. Friendly conversations that keep the details and make the key ideas stick."
 repo_dir = "~/claude/projects/podcast-feed"
 base_url = "https://rachokthebot-dev.github.io/podcast-feed"
 secret = ""          # set in config.local.toml (gitignored): an unguessable folder name; anyone with the feed URL can listen

@@ -12,7 +12,6 @@ dependencies = [
     "num2words>=0.5.14",
     "numpy>=2.5.5",
     "phonemizer-fork>=3.3.2",
-    "pillow>=13.0.0",
     "soundfile>=0.14.0",
     "spacy>=3.8.21",
     "trafilatura>=2.4.0",

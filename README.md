@@ -1,4 +1,4 @@
-# podcastify
+# podcastify → Open Tabs
 
 Turn an article into a podcast episode you can listen to in Apple Podcasts. Everything runs locally on a Mac:
 a local LLM writes the script and a local TTS model voices it.
@@ -24,7 +24,8 @@ URL ──fetch──▶ article sections ──Qwen4──▶ conversation scri
 4. **Voice.** [Kokoro-82M](https://huggingface.co/prince-canuma/Kokoro-82M) via
    [mlx-audio](https://github.com/Blaizzy/mlx-audio) renders the host and guest voices. ffmpeg encodes an
    MP3 with ID3 chapter markers.
-5. **Publish.** The MP3 is copied into a GitHub Pages repo, `feed.xml` is rebuilt, and the result is pushed.
+5. **Art.** The show cover and each episode's cover are generated locally (ERNIE-Image-Turbo via `local-image`); the plan step writes the episode's visual metaphor.
+6. **Publish.** The MP3 is copied into a GitHub Pages repo, `feed.xml` is rebuilt, and the result is pushed.
 
 The LLM is any OpenAI-compatible chat endpoint that supports `response_format: json_schema`. Mine is Qwen4-35B-A3B
 on llama.cpp behind a local proxy that starts it on demand.

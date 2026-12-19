@@ -74,9 +74,9 @@ PLAN_SCHEMA = {
             "title": {"type": "string"}, "first_section": {"type": "integer"}, "last_section": {"type": "integer"},
             "big_idea": {"type": "string"}, "memory_hook": {"type": "string"}},
             "required": ["title", "first_section", "last_section", "big_idea", "memory_hook"]}},
-        "hook": {"type": "string"},
+        "hook": {"type": "string"}, "art_scene": {"type": "string"},
     },
-    "required": ["chapters", "hook"],
+    "required": ["chapters", "hook", "art_scene"],
 }
 
 
@@ -119,7 +119,7 @@ def build(cfg: dict, title: str, author: str, secs: list[dict], log=print) -> di
     # 3. One conversation per chapter, budgeted by the chapter's share of the article.
     total_src = sum(len(s["text"].split()) for s in secs)
     for n, c in enumerate(chs):
-        src = "\n\n".join(f"## {secs[i]['title']}\n{secs[i]['text']}" for i in range(c["first_section"], c["last_section"] + 1))
+        src = "\n\n".join((f"## {secs[i]['title']}\n" if secs[i]["title"] != "Introduction" else "") + secs[i]["text"] for i in range(c["first_section"], c["last_section"] + 1))
         words = max(150, round(body_budget * len(src.split()) / total_src))
         prev = chs[n - 1] if n else None
         args = dict(n=n + 1, total=len(chs), chapter=c["title"], big_idea=c["big_idea"], hook=c["memory_hook"],
