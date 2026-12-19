@@ -16,7 +16,10 @@ Rules:
   ideally in the author's own wording when the guest quotes him. Do not add facts, numbers or opinions that are
   not in the article. Keep the author's hedges (e.g. "many will be wrong").
 - Explain jargon and acronyms the first time (e.g. RSI = recursive self-improvement).
-- Length: about {words} words. Cover every section; do not skip small ones.
+- Length: at most {words} words in total. That is tight: be dense, keep every specific, skip filler and
+  repetition. Cover every section; do not skip small ones.
+- Never read section titles aloud or refer to "the introduction", "this section" or "the title"; just talk
+  about the ideas.
 - If there is a previous chapter, the host opens with a quick, natural bridge from it.
 - End the chapter with the host giving a 2-3 sentence recap: the big idea in plain words plus the memory hook,
   painted vividly so it sticks.

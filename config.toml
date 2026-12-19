@@ -12,7 +12,7 @@ guest_name = "Ella"
 
 [script]
 target_minutes = 17    # aim for 15-20 min
-words_per_minute = 150 # Kokoro speaking rate at speed 1.0; calibrate from real renders
+words_per_minute = 142 # Kokoro rate at speed 1.0 incl. pauses (measured 2026-12-19)
 max_parts = 5          # article sections are grouped into this many chapters at most
 coverage_min = 0.85    # share of the source's numbers/names/acronyms each chapter must mention (else one retry)
 

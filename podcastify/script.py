@@ -140,6 +140,17 @@ def build(cfg: dict, title: str, author: str, secs: list[dict], log=print) -> di
             miss2 = missing(src, " ".join(l["text"] for l in lines2))
             if len(miss2) < len(miss):
                 lines, miss = lines2, miss2
+        if _words(lines) > 1.2 * words:   # models overshoot length budgets; tighten without losing specifics
+            before = _words(lines)
+            dialogue = "\n".join(f'{l["speaker"].upper()}: {l["text"]}' for l in lines)
+            short = ask(cfg, prompt("tighten", words=words, current=before, chapter=c["title"], dialogue=dialogue,
+                                    **names), {"type": "object", "properties": {"lines": LINES}, "required": ["lines"]})["lines"]
+            miss_s = missing(src, " ".join(l["text"] for l in short))
+            if len(miss_s) <= len(miss) + max(1, len(want) // 10):
+                lines, miss = short, miss_s
+                log(f"  chapter {n + 1}: tightened {before} -> {_words(lines)} words")
+            else:
+                log(f"  chapter {n + 1}: tighten dropped specifics {sorted(set(miss_s) - set(miss))}, kept long version")
         c["lines"], c["missing"] = lines, miss
         c["coverage"] = round(1 - len(miss) / max(1, len(want)), 3)
         log(f"  chapter {n + 1} {c['title']!r}: {_words(lines)}/{words} words, coverage {c['coverage']:.2f}"
