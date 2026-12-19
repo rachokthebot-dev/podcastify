@@ -61,7 +61,7 @@ Add `--no-publish` to keep an episode local. Episodes go to `~/claude/data/podca
 
 **Listen:** in Apple Podcasts, go to Library → ⋯ → *Follow a Show by URL* and paste
 `https://<user>.github.io/<repo>/<secret>/feed.xml`. On the Mac it's File → Follow a Show by URL.
-Anyone with the URL can listen; the feed sets `itunes:block` so it isn't listed in directories.
+Anyone with the URL can listen. The feed is unlisted: it only appears in directories if you submit it.
 
 ## Tuning
 
