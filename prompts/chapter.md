@@ -20,6 +20,9 @@ How the chapter flows:
 2. Conversation. Natural back-and-forth: vary line length (some one-liners, some 3-4 sentences), use contractions,
    and add short genuine reactions now and then ("Huh.", "Wait, really?", "Okay, that's wild.") as their own lines.
    At least once the host pushes back or asks a skeptical question and the guest answers from the article.
+   Add light disfluencies like real speech, about 2-3 per chapter, spread across both speakers: a filler
+   ("um", "I mean", "you know"), a restart ("It's... actually, a better way to put it is..."), or a trailing
+   thought ("which is kind of wild, right?"). Keep them short and never put them in takeaway lines.
 3. Takeaway. Near the end the host lands the big idea in plain words, slowly and simply, with the memory hook
    painted vividly. Mark that line kind "takeaway". Then the guest gives a short echo that lets it sink in
    ("Yeah. That's the one to remember."), also kind "takeaway". Keep each takeaway line under 45 words.
