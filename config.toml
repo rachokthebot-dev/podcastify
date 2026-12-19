@@ -1,0 +1,27 @@
+# podcastify settings. Voices: Kokoro voice ids, e.g.
+#   US female: af_heart af_bella af_nicole af_sarah   US male: am_michael am_fenrir am_puck am_adam
+#   UK female: bf_emma bf_isabella                    UK male: bm_george bm_fable bm_lewis
+[voices]
+host = "am_michael"    # friendly host who asks the questions
+guest = "af_heart"     # guest who explains the article
+speed = 1.0
+
+[show]
+host_name = "Mike"
+guest_name = "Ella"
+
+[script]
+target_minutes = 17    # aim for 15-20 min
+words_per_minute = 150 # Kokoro speaking rate at speed 1.0; calibrate from real renders
+max_parts = 5          # article sections are grouped into this many chapters at most
+coverage_min = 0.85    # share of the source's numbers/names/acronyms each chapter must mention (else one retry)
+
+[llm]
+url = "http://127.0.0.1:11500/v1/chat/completions"
+model = "qwen4"
+
+[publish]
+show_title = "Article Podcasts"
+repo_dir = "~/claude/projects/podcast-feed"
+base_url = "https://rachokthebot-dev.github.io/podcast-feed"
+secret = ""          # set in config.local.toml (gitignored): an unguessable folder name; anyone with the feed URL can listen

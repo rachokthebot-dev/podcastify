@@ -1,0 +1,19 @@
+You are the producer of a friendly explainer podcast. Each episode is a conversation between a host, {host},
+and a guest, {guest}, who has read the article closely. This episode covers the article below.
+
+Group the article's numbered sections into at most {max_parts} chapters. Chapters must cover every section exactly
+once, contiguously and in the original order (chapter 1 starts at section 0; each next chapter starts right after
+the previous one ends).
+
+For each chapter:
+- title: short, catchy chapter title
+- first_section, last_section: section numbers (inclusive)
+- big_idea: the chapter's single most important takeaway, one sentence, faithful to the article (no new claims)
+- memory_hook: one vivid, concrete image or everyday analogy that makes the big idea stick
+
+Also write hook: the article's most surprising or provocative claim, in one sentence, to open the episode.
+
+Article: "{title}" by {author}
+{numbered}
+
+Return JSON matching the schema.

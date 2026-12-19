@@ -1,0 +1,174 @@
+"""Article sections -> two-voice conversation script using the local Qwen4 model.
+
+Format (modelled on interview explainer shows): a friendly, curious host talks with a guest who has read
+the article closely. The guest carries the content and stays close to the author's wording; the host asks
+the listener's questions, reacts, and closes each chapter with a short recap built around a memory hook.
+A final recap replays every chapter's big idea.
+
+Fidelity: each chapter's dialogue is checked for the source's specifics (numbers, names, acronyms). If too
+many are missing, the model gets one retry with the missing list.
+"""
+import json
+import re
+import time
+import urllib.request
+from pathlib import Path
+
+PROMPTS = Path(__file__).resolve().parent.parent / "prompts"
+
+
+def prompt(name: str, **vals) -> str:
+    """Fill prompts/<name>.md; placeholders are {key} (other braces are left alone)."""
+    text = (PROMPTS / f"{name}.md").read_text()
+    for k, v in vals.items():
+        text = text.replace("{" + k + "}", str(v))
+    return text
+
+
+def ask(cfg: dict, text: str, schema: dict, retries: int = 3) -> dict:
+    body = json.dumps({
+        "model": cfg["llm"]["model"], "temperature": 0.7, "max_tokens": 16000, "reasoning_effort": "low",
+        "messages": [{"role": "user", "content": text}],
+        "response_format": {"type": "json_schema", "json_schema": {"name": "output", "schema": schema}},
+    }).encode()
+    last = ""
+    for attempt in range(retries):
+        req = urllib.request.Request(cfg["llm"]["url"], data=body, headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=3600) as r:
+                choice = json.load(r)["choices"][0]
+            if choice.get("finish_reason") != "length":
+                return json.loads(choice["message"]["content"])
+            last = "hit max_tokens"
+        except Exception as e:  # server cold-starting, transient error, malformed JSON
+            last = repr(e)[:300]
+        time.sleep(20 * (attempt + 1))
+    raise RuntimeError(f"LLM failed: {last}")
+
+
+def specifics(text: str) -> set[str]:
+    """Checkable details: numbers, acronyms (RSI, SOTA) and names: capitalized words used mid-sentence."""
+    out = set(re.findall(r"\d[\d,.]*\d|\d", text))
+    for m in re.finditer(r"\b[A-Z][A-Za-z0-9]*(?:[-–][A-Za-z0-9]+)*\b", text):
+        w, before = m.group(), text[:m.start()].rstrip(" (\"'“")
+        acronym = len(w) >= 2 and w.isupper()
+        sentence_start = not before or before[-1] in ".!?:\n-—"
+        if w != "I" and (acronym or not sentence_start):
+            out.add(w)
+    return out
+
+
+def missing(source: str, spoken: str) -> list[str]:
+    low = spoken.lower()
+    return sorted(s for s in specifics(source) if s.lower() not in low)
+
+
+LINES = {"type": "array", "items": {"type": "object", "properties": {
+    "speaker": {"type": "string", "enum": ["host", "guest"]}, "text": {"type": "string"}},
+    "required": ["speaker", "text"]}}
+
+PLAN_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "chapters": {"type": "array", "items": {"type": "object", "properties": {
+            "title": {"type": "string"}, "first_section": {"type": "integer"}, "last_section": {"type": "integer"},
+            "big_idea": {"type": "string"}, "memory_hook": {"type": "string"}},
+            "required": ["title", "first_section", "last_section", "big_idea", "memory_hook"]}},
+        "hook": {"type": "string"},
+    },
+    "required": ["chapters", "hook"],
+}
+
+
+def _valid_plan(plan: dict, n: int) -> bool:
+    nxt = 0
+    for c in plan["chapters"]:
+        if c["first_section"] != nxt or c["last_section"] < c["first_section"]:
+            return False
+        nxt = c["last_section"] + 1
+    return nxt == n and bool(plan["chapters"])
+
+
+def _words(lines: list[dict]) -> int:
+    return sum(len(l["text"].split()) for l in lines)
+
+
+def build(cfg: dict, title: str, author: str, secs: list[dict], log=print) -> dict:
+    sc, show = cfg["script"], cfg["show"]
+    names = dict(host=show["host_name"], guest=show["guest_name"], title=title, author=author)
+    budget = int(sc["target_minutes"] * sc["words_per_minute"])
+    body_budget = budget - 350          # reserve for the opening and the final recap
+
+    # 1. Chapters + big ideas + memory hooks.
+    numbered = "\n\n".join(f"[Section {i}] {s['title']}\n{s['text']}" for i, s in enumerate(secs))
+    for _ in range(3):
+        plan = ask(cfg, prompt("plan", max_parts=sc["max_parts"], numbered=numbered, **names), PLAN_SCHEMA)
+        if _valid_plan(plan, len(secs)):
+            break
+        log("  plan invalid (chapters must cover sections contiguously), retrying")
+    else:
+        raise RuntimeError("could not get a valid chapter plan")
+    chs = plan["chapters"]
+    log(f"  plan: {len(chs)} chapters: " + " | ".join(c["title"] for c in chs))
+
+    # 2. Opening.
+    plan["opening"] = ask(cfg, prompt("opening", hook=plan["hook"], chapters="\n".join(
+        f"- {c['title']}: {c['big_idea']}" for c in chs), **names),
+        {"type": "object", "properties": {"lines": LINES}, "required": ["lines"]})["lines"]
+
+    # 3. One conversation per chapter, budgeted by the chapter's share of the article.
+    total_src = sum(len(s["text"].split()) for s in secs)
+    for n, c in enumerate(chs):
+        src = "\n\n".join(f"## {secs[i]['title']}\n{secs[i]['text']}" for i in range(c["first_section"], c["last_section"] + 1))
+        words = max(150, round(body_budget * len(src.split()) / total_src))
+        prev = chs[n - 1] if n else None
+        args = dict(n=n + 1, total=len(chs), chapter=c["title"], big_idea=c["big_idea"], hook=c["memory_hook"],
+                    words=words, source=src, is_last="yes" if n == len(chs) - 1 else "no",
+                    previous=f'"{prev["title"]}" (big idea: {prev["big_idea"]})' if prev else "none, this is the first chapter",
+                    **names)
+        t0 = time.time()
+        lines = ask(cfg, prompt("chapter", extra="", **args),
+                    {"type": "object", "properties": {"lines": LINES}, "required": ["lines"]})["lines"]
+        miss = missing(src, " ".join(l["text"] for l in lines))
+        want = specifics(src)
+        if want and len(miss) / len(want) > 1 - sc["coverage_min"]:
+            log(f"  chapter {n + 1}: missing {len(miss)}/{len(want)} specifics, retrying: {miss}")
+            extra = ("IMPORTANT: a previous draft left out these details from the article. Work every one of them in "
+                     "naturally: " + ", ".join(miss))
+            lines2 = ask(cfg, prompt("chapter", extra=extra, **args),
+                         {"type": "object", "properties": {"lines": LINES}, "required": ["lines"]})["lines"]
+            miss2 = missing(src, " ".join(l["text"] for l in lines2))
+            if len(miss2) < len(miss):
+                lines, miss = lines2, miss2
+        c["lines"], c["missing"] = lines, miss
+        c["coverage"] = round(1 - len(miss) / max(1, len(want)), 3)
+        log(f"  chapter {n + 1} {c['title']!r}: {_words(lines)}/{words} words, coverage {c['coverage']:.2f}"
+            f"{' missing ' + str(miss) if miss else ''} ({time.time() - t0:.0f}s)")
+
+    # 4. Final recap.
+    plan["recap"] = ask(cfg, prompt("recap", chapters="\n".join(
+        f"- {c['title']}: {c['big_idea']} (memory hook: {c['memory_hook']})" for c in chs), **names),
+        {"type": "object", "properties": {"lines": LINES}, "required": ["lines"]})["lines"]
+    total = _words(plan["opening"]) + sum(_words(c["lines"]) for c in chs) + _words(plan["recap"])
+    log(f"  script: {total} words ≈ {total / sc['words_per_minute']:.1f} min (target {sc['target_minutes']})")
+    return {"title": title, "author": author, "sections": secs, "plan": plan}
+
+
+def segments(doc: dict, cfg: dict) -> list[dict]:
+    """Flatten the script into ordered speech segments: {voice, text, pause, chapter?}."""
+    v, plan = cfg["voices"], doc["plan"]
+    voice = {"host": v["host"], "guest": v["guest"]}
+    out = []
+
+    def add(lines, chapter=None):
+        for i, l in enumerate(lines):
+            out.append({"voice": voice[l["speaker"]], "text": l["text"], "pause": 0.35,
+                        "chapter": chapter if i == 0 else None})
+        if out:
+            out[-1]["pause"] = 1.0   # a beat between chapters
+
+    add(plan["opening"], "Intro")
+    for n, c in enumerate(plan["chapters"]):
+        add(c["lines"], f"{n + 1}. {c['title']}")
+    add(plan["recap"], "Recap")
+    return out

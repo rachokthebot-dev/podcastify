@@ -1,0 +1,29 @@
+[project]
+name = "podcastify"
+version = "0.1.0"
+description = "Turn an article into a local-LLM, two-voice learning podcast for Apple Podcasts"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "en-core-web-sm",
+    "espeakng-loader>=0.2.4",
+    "misaki>=0.9.4",
+    "mlx-audio>=0.6.12",
+    "num2words>=0.5.14",
+    "numpy>=2.5.5",
+    "phonemizer-fork>=3.3.2",
+    "pillow>=13.0.0",
+    "soundfile>=0.14.0",
+    "spacy>=3.8.21",
+    "trafilatura>=2.4.0",
+]
+
+[tool.uv.sources]
+en-core-web-sm = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" }
+
+[project.scripts]
+podcastify = "podcastify.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
