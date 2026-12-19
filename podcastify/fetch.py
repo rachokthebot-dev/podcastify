@@ -41,7 +41,10 @@ def fetch(url: str):
     meta = trafilatura.extract_metadata(html)
     md = trafilatura.extract(html, output_format="markdown", include_comments=False) or ""
     md = re.sub(r"^#{1,6} ", "## ", md, flags=re.M)
-    return (meta.title if meta else url), (meta.author if meta and meta.author else ""), md
+    author = meta.author if meta and meta.author else ""
+    if author.strip().lower() in {"author", "admin", "by", "staff"}:   # a page label, not a name
+        author = ""
+    return (meta.title if meta else url), author, md
 
 
 def sections(md: str):
@@ -56,4 +59,11 @@ def sections(md: str):
             buf.append(line)
     if "".join(buf).strip():
         out.append({"title": title, "text": "\n".join(buf).strip()})
+    if len(out) < 3:   # no usable headings: chunk paragraphs (~300 words) so the plan can still form chapters
+        out = []
+        for para in [p for p in md.split("\n\n") if p.strip() and not p.startswith("## ")]:
+            if out and len(out[-1]["text"].split()) < 300:
+                out[-1]["text"] += "\n\n" + para.strip()
+            else:
+                out.append({"title": "", "text": para.strip()})
     return out

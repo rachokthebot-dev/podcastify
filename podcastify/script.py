@@ -101,7 +101,7 @@ def build(cfg: dict, title: str, author: str, secs: list[dict], log=print) -> di
     body_budget = budget - 350          # reserve for the opening and the final recap
 
     # 1. Chapters + big ideas + memory hooks.
-    numbered = "\n\n".join(f"[Section {i}] {s['title']}\n{s['text']}" for i, s in enumerate(secs))
+    numbered = "\n\n".join(f"[Section {i}] {s['title']}\n{s['text']}".replace("] \n", "]\n") for i, s in enumerate(secs))
     for _ in range(3):
         plan = ask(cfg, prompt("plan", max_parts=sc["max_parts"], numbered=numbered, **names), PLAN_SCHEMA)
         if _valid_plan(plan, len(secs)):
@@ -120,7 +120,7 @@ def build(cfg: dict, title: str, author: str, secs: list[dict], log=print) -> di
     # 3. One conversation per chapter, budgeted by the chapter's share of the article.
     total_src = sum(len(s["text"].split()) for s in secs)
     for n, c in enumerate(chs):
-        src = "\n\n".join((f"## {secs[i]['title']}\n" if secs[i]["title"] != "Introduction" else "") + secs[i]["text"] for i in range(c["first_section"], c["last_section"] + 1))
+        src = "\n\n".join((f"## {secs[i]['title']}\n" if secs[i]["title"] not in ("Introduction", "") else "") + secs[i]["text"] for i in range(c["first_section"], c["last_section"] + 1))
         words = max(150, round(body_budget * len(src.split()) / total_src))
         prev = chs[n - 1] if n else None
         args = dict(n=n + 1, total=len(chs), chapter=c["title"], big_idea=c["big_idea"], hook=c["memory_hook"],

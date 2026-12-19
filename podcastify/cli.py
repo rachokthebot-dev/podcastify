@@ -29,6 +29,8 @@ def main():
     ap.add_argument("--render", metavar="DIR", help="re-render an existing episode folder")
     ap.add_argument("--rescript", metavar="DIR", help="re-run the script prompts for an episode folder")
     ap.add_argument("--publish", metavar="DIR", help="publish an existing episode folder")
+    ap.add_argument("--author", help="override the author found on the page")
+    ap.add_argument("--title", help="override the title found on the page")
     ap.add_argument("--no-publish", action="store_true")
     ap.add_argument("--config", default=str(ROOT / "config.toml"))
     a = ap.parse_args()
@@ -52,6 +54,7 @@ def main():
             print(f"script rewritten in {(time.time() - t0) / 60:.1f} min")
     else:
         title, author, md = fetch.fetch(a.url)
+        title, author = a.title or title, a.author or author or "the author"
         secs = fetch.sections(md)
         d = OUT / (time.strftime("%Y-%m-%d-") + re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:60])
         d.mkdir(parents=True, exist_ok=True)
