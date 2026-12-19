@@ -67,3 +67,27 @@ def sections(md: str):
             else:
                 out.append({"title": "", "text": para.strip()})
     return out
+
+
+def links(url: str) -> list[dict]:
+    """Hyperlinks inside the article body: [{'text', 'url'}], in order, deduplicated by URL."""
+    found = []
+    m = re.search(r"(?:x|twitter)\.com/([^/]+)/status/(\d+)", url)
+    if m:
+        a = json.loads(_get(f"https://api.fxtwitter.com/{m[1]}/status/{m[2]}"))["tweet"].get("article") or {}
+        ents = {int(e["key"]): e["value"] for e in a.get("content", {}).get("entityMap", [])}
+        for b in a.get("content", {}).get("blocks", []):
+            for r in b.get("entityRanges", []):
+                e = ents.get(int(r["key"]), {})
+                if e.get("type") == "LINK":
+                    found.append({"text": b["text"][r["offset"]:r["offset"] + r["length"]].strip(), "url": e["data"]["url"]})
+    else:
+        md = trafilatura.extract(_get(url).decode("utf-8", "replace"), output_format="markdown", include_links=True) or ""
+        found = [{"text": t.strip(), "url": u} for t, u in re.findall(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", md)]
+    seen, out = set(), []
+    for f in found:
+        key = f["url"].split("#")[0].rstrip("/")
+        if key not in seen and f["text"]:
+            seen.add(key)
+            out.append(f)
+    return out

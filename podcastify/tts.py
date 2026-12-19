@@ -20,13 +20,50 @@ def chime(sr: int) -> np.ndarray:
     bell[:len(a)] += a
     bell[int(sr * 0.25):] += b
     pad = np.zeros(int(sr * 0.4), dtype=np.float32)
-    return np.concatenate([pad, 0.12 * bell / np.abs(bell).max(), pad])
+    return np.concatenate([pad, 0.12 * bell / np.abs(bell).max(), pad]).astype(np.float32)
 
 
-def render(segs: list[dict], out_mp3: Path, title: str, author: str, log=print) -> float:
-    from mlx_audio.tts.utils import load_model
-    model = load_model(MODEL)
-    sr = model.sample_rate
+SR = 24000
+
+
+def _resample(audio: np.ndarray, sr: int) -> np.ndarray:
+    if sr == SR:
+        return audio.astype(np.float32)
+    with tempfile.TemporaryDirectory() as d:
+        a, b = Path(d) / "a.wav", Path(d) / "b.wav"
+        sf.write(a, audio, sr)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(a), "-ar", str(SR), "-ac", "1", str(b)], check=True)
+        return sf.read(b, dtype="float32")[0]
+
+
+def speaker(engine: str):
+    """Return speak(text, voice, speed) -> mono float32 audio at SR."""
+    if engine == "kokoro":
+        from mlx_audio.tts.utils import load_model
+        model = load_model(MODEL)
+
+        def speak(text, voice, speed):
+            lang = "b" if voice[0] == "b" else "a"   # bf_/bm_ voices are British English
+            parts = [np.asarray(r.audio) for r in model.generate(text, voice=voice, speed=speed, lang_code=lang)]
+            return _resample(np.concatenate(parts), model.sample_rate)
+        return speak
+    if engine == "phonon":
+        # Gradium Phonon 31M via its CLI (CC BY-NC 4.0, personal use). No speed control: pacing comes from pauses.
+        def speak(text, voice, speed):
+            with tempfile.TemporaryDirectory() as d:
+                wav = Path(d) / "o.wav"
+                subprocess.run(["uvx", "ptts", "--lang", "en", "--voice", voice, text, "-o", str(wav)],
+                               check=True, capture_output=True)
+                a, sr = sf.read(wav, dtype="float32")
+            a = a if a.ndim == 1 else a.mean(1)
+            return _resample(a / max(1e-6, np.abs(a).max()) * 0.8, sr)   # level-match lines
+        return speak
+    raise ValueError(f"unknown TTS engine {engine!r}")
+
+
+def render(segs: list[dict], out_mp3: Path, title: str, author: str, engine: str = "kokoro", log=print) -> float:
+    speak = speaker(engine)
+    sr = SR
     audio, chapters, t = [], [], 0.0
     for i, s in enumerate(segs):
         if s.get("chime"):
@@ -35,9 +72,7 @@ def render(segs: list[dict], out_mp3: Path, title: str, author: str, log=print) 
             t += len(bell) / sr
         if s.get("chapter"):
             chapters.append((t, s["chapter"]))
-        lang = "b" if s["voice"][0] == "b" else "a"   # bf_/bm_ voices are British English
-        parts = [np.asarray(r.audio) for r in model.generate(s["text"], voice=s["voice"], speed=s["speed"], lang_code=lang)]
-        clip = np.concatenate(parts + [np.zeros(int(sr * s["pause"]), dtype=np.float32)])
+        clip = np.concatenate([speak(s["text"], s["voice"], s["speed"]), np.zeros(int(sr * s["pause"]), dtype=np.float32)])
         audio.append(clip)
         t += len(clip) / sr
         if i % 10 == 0:
