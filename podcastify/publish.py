@@ -92,6 +92,9 @@ def feed_xml(cfg: dict, eps: list[dict]) -> str:
     <itunes:author>podcastify</itunes:author>
     <itunes:image href="{base}/cover.png"/>
     <itunes:explicit>false</itunes:explicit>
+    <itunes:type>episodic</itunes:type>
+    <itunes:category text="Technology"/>
+    <itunes:owner><itunes:name>{escape(p["show_title"])}</itunes:name></itunes:owner>
 {chr(10).join(items)}
   </channel>
 </rss>
