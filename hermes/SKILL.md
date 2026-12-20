@@ -53,12 +53,14 @@ Code: https://github.com/rachokthebot-dev/podcastify
      `uv run podcastify --file <path> --source-url "<URL>" --check`, and pass `--author` if it's missing.
 2. **For a saved article**, the background command in step 3 uses `--file <path> --source-url "<URL>"` in place of
    `"<URL>"`. Everything else is the same.
-3. **Start it in the background.** It takes about 30 minutes:
+3. **Start it in the background** via the Hermes terminal tool with `background=true, notify=true` —
+   shell `nohup ... &` wrappers are rejected by the runtime. It takes about 30 minutes:
    ```bash
    cd ~/claude/projects/podcastify && mkdir -p ~/claude/data/podcasts/logs && \
-   nohup caffeinate -i uv run podcastify "<URL>" --notify [--author "Name"] \
-     > ~/claude/data/podcasts/logs/$(date +%Y%m%d-%H%M%S).log 2>&1 &
+   caffeinate -i uv run podcastify "<URL>" --notify [--author "Name"] \
+     > ~/claude/data/podcasts/logs/$(date +%Y%m%d-%H%M%S).log 2>&1
    ```
+   `--notify` is a valueless flag (the Telegram target comes from config) — never pass it an argument.
    `--notify` sends the user a Telegram message through this bot when the episode is in the feed, or if it fails.
    Don't wait for it or poll it.
 4. **Reply right away** with the title, the author, roughly how long until it's ready (about 30 minutes), and that

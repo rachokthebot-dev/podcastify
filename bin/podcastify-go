@@ -1,0 +1,40 @@
+#!/bin/zsh
+# One command for agents (Hermes): preview an article, then start the episode run in the background with a
+# Telegram ping when done. Prints a short summary and exits in seconds.
+#
+#   podcastify-go URL [--author "Name"] [--title "Title"]
+#   podcastify-go --file PATH --source-url URL [--author "Name"]
+#   podcastify-go --status        is a run going? last lines of the latest log
+set -u
+cd "${0:A:h}/.." || exit 1
+LOGS=~/claude/data/podcasts/logs; mkdir -p $LOGS
+
+running() { pgrep -f "[u]v run podcastify" >/dev/null; }
+
+if [[ "${1:-}" == "--status" ]]; then
+  if running; then echo "RUNNING"; else echo "IDLE"; fi
+  L=$(ls -t $LOGS/*.log 2>/dev/null | head -1)
+  [[ -n "$L" ]] && grep -vE "SOCKS|warnings.warn|phonemizer|MallocStack|^  tts " "$L" | tail -4
+  exit 0
+fi
+if running; then echo "BUSY: an episode is already being made. Try again when it finishes (podcastify-go --status)."; exit 2; fi
+
+out=$(uv run podcastify "$@" --check 2>&1 | grep -vE "SOCKS|warnings.warn")
+code=$?
+if echo "$out" | grep -q "refused automated access"; then
+  echo "BLOCKED: the site refuses automated access. Ask the user to paste the article text (or send the saved page),"
+  echo "save it to ~/claude/data/podcasts/inbox/<slug>.md with '# Title' as the first line, then run:"
+  echo "  podcastify-go --file <path> --source-url <URL> [--author \"Name\"]"
+  exit 3
+fi
+if ! echo "$out" | grep -q "^title:"; then echo "ERROR:"; echo "$out" | tail -5; exit 1; fi
+if echo "$out" | grep -q "WARNING: very little text"; then echo "TOO SHORT:"; echo "$out"; echo "Ask the user for the article text."; exit 4; fi
+if echo "$out" | grep -q "WARNING: no author found"; then
+  echo "NEED AUTHOR:"; echo "$out" | grep -E "^(title|words):"
+  echo "Find the author in the article text or ask the user, then re-run with --author \"Name\"."; exit 5
+fi
+
+log=$LOGS/$(date +%Y%m%d-%H%M%S).log
+nohup caffeinate -i uv run podcastify "$@" --notify > "$log" 2>&1 &
+echo "STARTED"; echo "$out" | grep -E "^(title|author|words):"
+echo "ready in about 30 minutes; a Telegram message will arrive when it is in the feed (log: $log)"

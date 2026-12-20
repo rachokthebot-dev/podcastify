@@ -118,6 +118,10 @@ Sites that block automated access (HTTP 403) aren't worked around: save the arti
 `--notify` sends a Telegram message through the Hermes bot when the run finishes or fails; the chat id goes in
 `config.local.toml` `[notify] telegram_chat`.
 
+**For agents:** `bin/podcastify-go URL` previews the article, then starts the run in the background with
+`--notify`. It prints a one-word verdict (STARTED, NEED AUTHOR, BLOCKED, TOO SHORT, BUSY, ERROR), so an agent
+needs one command per step. `bin/podcastify-go --status` reports progress.
+
 **From Hermes:** the `podcastify` Hermes skill (template in `hermes/SKILL.md`; install it to
 `~/.hermes/skills/media/podcastify/`) runs the whole flow from a chat message. It previews the article, starts the
 run in the background with `--notify`, and can list, re-voice or remove episodes.
