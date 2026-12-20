@@ -109,6 +109,7 @@ uv run podcastify URL --script-only   # stop after script.json, to review or edi
 uv run podcastify --rescript DIR      # rewrite the script after editing prompts/*.md, render, publish
 uv run podcastify --render DIR        # re-voice only (e.g. after changing voices), publish
 uv run podcastify --publish DIR       # publish an existing episode
+uv run podcastify --remove NAME       # remove an episode (folder name) from the feed
 ```
 
 Add `--no-publish` to keep an episode local. Episodes go to `~/claude/data/podcasts/<date>-<slug>/`

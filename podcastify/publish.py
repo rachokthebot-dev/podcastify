@@ -200,3 +200,27 @@ def publish(cfg: dict, ep_dir: Path, log=print) -> str:
     url = f'{p["base_url"].rstrip("/")}/{p["secret"]}/feed.xml'
     log(f"published -> {url}")
     return url
+
+
+def remove(cfg: dict, episode: str, log=print) -> None:
+    """Delete an episode (by folder name, e.g. 2026-12-19-phonon-voices) from the feed and the show page."""
+    p = cfg["publish"]
+    repo = Path(p["repo_dir"]).expanduser()
+    dest = repo / p["secret"]
+    eps = json.loads((dest / "episodes.json").read_text())
+    gone = [e for e in eps if e.get("episode") == episode]
+    if not gone:
+        raise SystemExit(f"no episode {episode!r}; have: {[e.get('episode') for e in eps]}")
+    eps = [e for e in eps if e not in gone]
+    for e in gone:
+        (dest / e["file"]).unlink(missing_ok=True)
+        if e.get("image") and e["image"] != "cover.png" and all(x.get("image") != e["image"] for x in eps):
+            (dest / e["image"]).unlink(missing_ok=True)
+    (dest / "episodes.json").write_text(json.dumps(eps, indent=2, ensure_ascii=False))
+    (dest / "feed.xml").write_text(feed_xml(cfg, eps))
+    (dest / "index.html").write_text(page_html(cfg, eps))
+    git = lambda *a: subprocess.run(["git", "-C", str(repo), *a], check=True, capture_output=True, text=True)
+    git("add", "-A")
+    git("commit", "-m", f"Remove episode: {gone[0]['title']}")
+    git("push")
+    log(f"removed {gone[0]['title']!r}; {len(eps)} episodes left")

@@ -5,6 +5,7 @@
   podcastify --render DIR        re-render DIR/script.json (e.g. after changing voices in config.toml)
   podcastify --rescript DIR      rewrite DIR/script.json after editing prompts/*.md (unchanged sections are reused), render
   podcastify --publish DIR       push DIR/episode.mp3 to the podcast feed
+  podcastify --remove NAME       delete an episode (folder name) from the feed
 
 Runs with a URL or --render publish to the feed at the end unless --no-publish.
 """
@@ -28,6 +29,7 @@ def main():
     ap.add_argument("--script-only", action="store_true")
     ap.add_argument("--render", metavar="DIR", help="re-render an existing episode folder")
     ap.add_argument("--rescript", metavar="DIR", help="re-run the script prompts for an episode folder")
+    ap.add_argument("--remove", metavar="NAME", help="remove an episode (folder name) from the feed")
     ap.add_argument("--publish", metavar="DIR", help="publish an existing episode folder")
     ap.add_argument("--author", help="override the author found on the page")
     ap.add_argument("--title", help="override the title found on the page")
@@ -41,6 +43,9 @@ def main():
         for k, v in tomllib.loads(local.read_text()).items():
             cfg.setdefault(k, {}).update(v)
 
+    if a.remove:
+        publish.remove(cfg, a.remove)
+        return
     if a.publish:
         publish.publish(cfg, Path(a.publish))
         return
