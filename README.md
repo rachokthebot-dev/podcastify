@@ -113,6 +113,14 @@ uv run podcastify --publish DIR       # publish an existing episode
 uv run podcastify --remove NAME       # remove an episode (folder name) from the feed
 ```
 
+Other options: `--check` previews the title, author and length without generating anything. `--list` shows the feed.
+`--notify` sends a Telegram message through the Hermes bot when the run finishes or fails; the chat id goes in
+`config.local.toml` `[notify] telegram_chat`.
+
+**From Hermes:** the `podcastify` Hermes skill (template in `hermes/SKILL.md`; install it to
+`~/.hermes/skills/media/podcastify/`) runs the whole flow from a chat message. It previews the article, starts the
+run in the background with `--notify`, and can list, re-voice or remove episodes.
+
 Add `--no-publish` to keep an episode local. Episodes go to `~/claude/data/podcasts/<date>-<slug>/`
 (`article.md`, `script.json`, `script.txt`, `episode.mp3`). A full run takes about 35 minutes on an M4 Mac mini,
 almost all of it script writing.

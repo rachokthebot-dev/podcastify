@@ -6,6 +6,10 @@
   podcastify --rescript DIR      rewrite DIR/script.json after editing prompts/*.md (unchanged sections are reused), render
   podcastify --publish DIR       push DIR/episode.mp3 to the podcast feed
   podcastify --remove NAME       delete an episode (folder name) from the feed
+  podcastify --list              episodes currently in the feed
+  podcastify URL --check         preview title, author, sections and length without generating anything
+
+Add --notify to get a Telegram message (Hermes bot) when the run finishes or fails.
 
 Runs with a URL or --render publish to the feed at the end unless --no-publish.
 """
@@ -17,7 +21,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from . import fetch, publish, script, tts
+from . import fetch, notify, publish, script, tts
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = Path.home() / "claude/data/podcasts"
@@ -34,6 +38,9 @@ def main():
     ap.add_argument("--author", help="override the author found on the page")
     ap.add_argument("--title", help="override the title found on the page")
     ap.add_argument("--no-publish", action="store_true")
+    ap.add_argument("--notify", action="store_true", help="Telegram message (Hermes bot) when done or failed")
+    ap.add_argument("--list", action="store_true", help="list the episodes in the feed")
+    ap.add_argument("--check", action="store_true", help="preview what would be fetched, then stop")
     ap.add_argument("--config", default=str(ROOT / "config.toml"))
     a = ap.parse_args()
     sys.stdout.reconfigure(line_buffering=True)
@@ -42,13 +49,31 @@ def main():
     if local.exists():
         for k, v in tomllib.loads(local.read_text()).items():
             cfg.setdefault(k, {}).update(v)
+    try:
+        msg = run(a, cfg)
+    except Exception as e:
+        if a.notify:
+            notify.telegram(cfg, f"Open Tabs: failed on {a.url or a.render or a.rescript or a.publish}\n{type(e).__name__}: {e}"[:3500])
+        raise
+    if a.notify and msg:
+        notify.telegram(cfg, msg)
 
+
+def run(a, cfg) -> str:
+    """Do the requested work; return a one-line summary for the notification."""
+    p = cfg["publish"]
+    page = f'{p["base_url"].rstrip("/")}/{p["secret"]}/'
+    if a.list:
+        eps = json.loads((Path(p["repo_dir"]).expanduser() / p["secret"] / "episodes.json").read_text())
+        for e in sorted(eps, key=lambda e: e["date"], reverse=True):
+            print(f'{e["episode"]}  {round(e["seconds"] / 60)} min  {e["title"]} ({e["author"]})')
+        return ""
     if a.remove:
         publish.remove(cfg, a.remove)
-        return
+        return f"Open Tabs: removed {a.remove}"
     if a.publish:
         publish.publish(cfg, Path(a.publish))
-        return
+        return f"Open Tabs: republished {Path(a.publish).name}\n{page}"
     if a.render or a.rescript:
         d = Path(a.render or a.rescript)
         doc = json.loads((d / "script.json").read_text())
@@ -61,6 +86,15 @@ def main():
         title, author, md = fetch.fetch(a.url)
         title, author = a.title or title, a.author or author or "the author"
         secs = fetch.sections(md)
+        if a.check:
+            words = len(md.split())
+            print(f"title: {title}\nauthor: {author}\nwords: {words}\nsections: {len(secs)}\n"
+                  f"first words: {md[:200].strip()!r}")
+            if author == "the author":
+                print("WARNING: no author found; pass --author")
+            if words < 300:
+                print("WARNING: very little text; the page may need a login or render with JavaScript")
+            return ""
         d = OUT / (time.strftime("%Y-%m-%d-") + re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:60])
         d.mkdir(parents=True, exist_ok=True)
         (d / "article.md").write_text(f"# {title}\n\n{md}")
@@ -71,7 +105,7 @@ def main():
         (d / "script.json").write_text(json.dumps(doc, indent=2, ensure_ascii=False))
         print(f"script written in {(time.time() - t0) / 60:.1f} min")
         if a.script_only:
-            return
+            return f"Open Tabs: script ready for {title}\n{d / 'script.txt'}"
 
     segs = script.segments(doc, cfg)
     (d / "script.txt").write_text("\n\n".join(
@@ -80,5 +114,7 @@ def main():
     dur = tts.render(segs, d / "episode.mp3", doc["title"], doc["author"], cfg["voices"].get("engine", "kokoro"),
                      cfg["voices"].get("model", ""))
     print(f"{d / 'episode.mp3'}: {dur / 60:.1f} min audio, rendered in {(time.time() - t0) / 60:.1f} min")
-    if not a.no_publish:
-        publish.publish(cfg, d)
+    if a.no_publish:
+        return f'Open Tabs: rendered "{doc["title"]}" ({dur / 60:.0f} min), not published\n{d / "episode.mp3"}'
+    publish.publish(cfg, d)
+    return f'Open Tabs: new episode "{doc["title"]}" by {doc["author"]} ({dur / 60:.0f} min) is in the feed.\n{page}'
