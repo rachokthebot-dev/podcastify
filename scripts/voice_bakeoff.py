@@ -105,14 +105,15 @@ def run(engine: str) -> np.ndarray:
         audio = to_sr(audio, sr)
         return audio / np.abs(audio).max() * 0.8                    # one pass: the model makes its own pauses
     if engine.startswith("phonon"):
-        # phonon or phonon:Host:Guest (Phonon 31M, public; the new 4.5-13M repos are gated)
-        _, host, guest = (engine.split(":") + ["Miles", "Harper"])[:3] if ":" in engine else ("", "Miles", "Harper")
+        # phonon[13]:Host:Guest. "phonon" = 31M (public); "phonon13" = 13M (gated, access granted 2026-12-20)
+        name, host, guest = (engine.split(":") + ["Miles", "Harper"])[:3] if ":" in engine else (engine, "Miles", "Harper")
         voice = {"host": host, "guest": guest}
+        model = ["--model", "hf://gradium/phonon-13m-en"] if name == "phonon13" else []
 
         def gen(l):
             with tempfile.TemporaryDirectory() as d:
                 wav = Path(d) / "o.wav"
-                subprocess.run(["uvx", "ptts", "--lang", "en",
+                subprocess.run(["uvx", "ptts", "--lang", "en", *model,
                                 "--voice", voice[l["speaker"]], l["text"], "-o", str(wav)], check=True, capture_output=True)
                 a, sr = sf.read(wav, dtype="float32")
                 return (a if a.ndim == 1 else a.mean(1)), sr
