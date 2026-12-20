@@ -51,9 +51,9 @@ Code: https://github.com/rachokthebot-dev/podcastify
      Then save pasted text to `~/claude/data/podcasts/inbox/<slug>.md` (first line `# Title`). For a file they
      send, use the path Hermes saved it to, under `~/.hermes/cache/documents/`. Run the preview with
      `uv run podcastify --file <path> --source-url "<URL>" --check`, and pass `--author` if it's missing.
-3. **For a saved article**, the background command in step 4 uses `--file <path> --source-url "<URL>"` in place of
+2. **For a saved article**, the background command in step 3 uses `--file <path> --source-url "<URL>"` in place of
    `"<URL>"`. Everything else is the same.
-4. **Start it in the background.** It takes about 30 minutes:
+3. **Start it in the background.** It takes about 30 minutes:
    ```bash
    cd ~/claude/projects/podcastify && mkdir -p ~/claude/data/podcasts/logs && \
    nohup caffeinate -i uv run podcastify "<URL>" --notify [--author "Name"] \
@@ -61,7 +61,7 @@ Code: https://github.com/rachokthebot-dev/podcastify
    ```
    `--notify` sends the user a Telegram message through this bot when the episode is in the feed, or if it fails.
    Don't wait for it or poll it.
-5. **Reply right away** with the title, the author, roughly how long until it's ready (about 30 minutes), and that
+4. **Reply right away** with the title, the author, roughly how long until it's ready (about 30 minutes), and that
    a Telegram message will arrive when it's done. Mention that replies may be slower meanwhile, because the
    pipeline shares the local model.
 
