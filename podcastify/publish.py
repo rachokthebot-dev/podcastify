@@ -76,7 +76,7 @@ def feed_xml(cfg: dict, eps: list[dict]) -> str:
       <description>{escape(e.get("notes_html") or e["notes"])}</description>
       <itunes:summary>{escape(e["notes"])}</itunes:summary>
       <enclosure url="{base}/{e["file"]}" length="{e["bytes"]}" type="audio/mpeg"/>
-      <guid isPermaLink="false">{escape(e["file"])}</guid>
+      <guid isPermaLink="false">{escape(e.get("episode") or e["file"])}</guid>
       <pubDate>{formatdate(e["date"], usegmt=True)}</pubDate>
       <itunes:duration>{e["seconds"]}</itunes:duration>
       <itunes:author>{escape(e["author"])}</itunes:author>
@@ -168,7 +168,8 @@ def publish(cfg: dict, ep_dir: Path, log=print) -> str:
     dest = repo / p["secret"]
     dest.mkdir(parents=True, exist_ok=True)
     doc = _extras(cfg, json.loads((ep_dir / "script.json").read_text()), ep_dir, log)
-    # Each render gets its own file name (and so its own guid): Podcasts won't refresh an episode it already knows.
+    # Each render gets its own file URL but keeps the episode's guid: Podcasts replaces the audio in place instead
+    # of listing a second copy (a new guid per render showed every version as a separate episode).
     mtime = (ep_dir / "episode.mp3").stat().st_mtime
     file = f"{ep_dir.name}-{int(mtime)}.mp3"
     index = dest / "episodes.json"
