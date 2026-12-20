@@ -1,4 +1,5 @@
 """Speech segments -> MP3 with ID3 chapter markers (Kokoro on MLX + ffmpeg)."""
+import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -52,9 +53,11 @@ def speaker(engine: str, model: str = ""):
         def speak(text, voice, speed):
             with tempfile.TemporaryDirectory() as d:
                 wav = Path(d) / "o.wav"
-                subprocess.run(["uvx", "ptts", "--lang", "en", *(["--model", model] if model else []),
-                                "--voice", voice, text, "-o", str(wav)],
-                               check=True, capture_output=True)
+                cmd = ["uvx", "ptts", "--lang", "en", *(["--model", model] if model else []),
+                       "--voice", voice, text, "-o", str(wav)]
+                # Offline first: an hf:// model otherwise re-checks Hugging Face on every line (~1.6 s each).
+                if subprocess.run(cmd, env=os.environ | {"HF_HUB_OFFLINE": "1"}, capture_output=True).returncode:
+                    subprocess.run(cmd, check=True, capture_output=True)   # first use: download the model
                 a, sr = sf.read(wav, dtype="float32")
             a = a if a.ndim == 1 else a.mean(1)
             return _resample(a / max(1e-6, np.abs(a).max()) * 0.8, sr)   # level-match lines
