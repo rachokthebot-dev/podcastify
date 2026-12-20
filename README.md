@@ -46,7 +46,7 @@ URL ─fetch─▶ sections ─Qwen4─▶ host/guest script ─Phonon─▶ MP3
 | Stage | Model | Why |
 |---|---|---|
 | Script | **Qwen4-35B-A3B** (UD-IQ4_XS, llama.cpp, JSON-schema constrained, reasoning low) | Best local model for faithful long-context extraction on a 32 GB M4. Any OpenAI-compatible endpoint with `response_format: json_schema` works. |
-| Voice | **[Phonon 31M](https://huggingface.co/gradium/phonon-31m-en)** (Gradium), voices **Easton** (host) and **Everly** (guest) | Won two blind listening rounds (below). It's tiny and fast. Licence CC BY-NC 4.0, so personal use only. |
+| Voice | **[Phonon 13M](https://huggingface.co/gradium/phonon-13m-en)** (Gradium, gated: request access), voices **Easton** (host) and **Everly** (guest) | Won three blind listening rounds (below). It's tiny and fast. Licence CC BY-NC 4.0, so personal use only. Without access, set `model = ""` to use the public 31M. |
 | Voice (fallback) | [Kokoro-82M](https://huggingface.co/prince-canuma/Kokoro-82M) via [mlx-audio](https://github.com/Blaizzy/mlx-audio) | Fast and reliable, and has speed control; set `engine = "kokoro"`. |
 | Art | ERNIE-Image-Turbo (mflux, via `local-image`) | Renders title text cleanly most of the time. Re-roll the seed when it doesn't. |
 
@@ -57,9 +57,10 @@ blind as an episode in the feed.
 |---|---|---|
 | 1 | Kokoro (2 voice pairs), Phonon 31M, Chatterbox Turbo, Qwen3-TTS 1.7B, VibeVoice 1.5B | **Phonon** |
 | 2 | Four Phonon voice pairs | **Easton/Everly** |
+| 3 | Phonon 31M vs 13M, both Easton/Everly | **13M** ("sounds more human") |
 
 - Higgs Audio v3 was dropped: its weights need PyTorch, and the community MLX conversion doesn't load.
-- The newer Phonon 4.5M–13M models are gated on Hugging Face.
+- The newer Phonon models (4.5M, 6.8M, 13M) are gated on Hugging Face. The 31M catalog voices work on 13M.
 
 ## Prompt design
 

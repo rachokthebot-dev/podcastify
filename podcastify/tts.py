@@ -36,7 +36,7 @@ def _resample(audio: np.ndarray, sr: int) -> np.ndarray:
         return sf.read(b, dtype="float32")[0]
 
 
-def speaker(engine: str):
+def speaker(engine: str, model: str = ""):
     """Return speak(text, voice, speed) -> mono float32 audio at SR."""
     if engine == "kokoro":
         from mlx_audio.tts.utils import load_model
@@ -48,11 +48,12 @@ def speaker(engine: str):
             return _resample(np.concatenate(parts), model.sample_rate)
         return speak
     if engine == "phonon":
-        # Gradium Phonon 31M via its CLI (CC BY-NC 4.0, personal use). No speed control: pacing comes from pauses.
+        # Gradium Phonon via its CLI (model from config; 13M chosen 2026-12-20) (CC BY-NC 4.0, personal use). No speed control: pacing comes from pauses.
         def speak(text, voice, speed):
             with tempfile.TemporaryDirectory() as d:
                 wav = Path(d) / "o.wav"
-                subprocess.run(["uvx", "ptts", "--lang", "en", "--voice", voice, text, "-o", str(wav)],
+                subprocess.run(["uvx", "ptts", "--lang", "en", *(["--model", model] if model else []),
+                                "--voice", voice, text, "-o", str(wav)],
                                check=True, capture_output=True)
                 a, sr = sf.read(wav, dtype="float32")
             a = a if a.ndim == 1 else a.mean(1)
@@ -61,8 +62,9 @@ def speaker(engine: str):
     raise ValueError(f"unknown TTS engine {engine!r}")
 
 
-def render(segs: list[dict], out_mp3: Path, title: str, author: str, engine: str = "kokoro", log=print) -> float:
-    speak = speaker(engine)
+def render(segs: list[dict], out_mp3: Path, title: str, author: str, engine: str = "kokoro", model: str = "",
+           log=print) -> float:
+    speak = speaker(engine, model)
     sr = SR
     audio, chapters, t = [], [], 0.0
     for i, s in enumerate(segs):
