@@ -147,6 +147,12 @@ def page_html(cfg: dict, eps: list[dict]) -> str:
   details {{ margin-top:8px; color:#d9dbe6; font-size:15px; }}
   summary {{ cursor:pointer; color:var(--accent); }}
   details a {{ color:#9ec5ff; overflow-wrap:anywhere; }}
+  section.about {{ margin-top:40px; padding-top:26px; border-top:1px solid #ffffff1f; color:#d9dbe6; }}
+  section.about h3 {{ margin:22px 0 8px; font-size:18px; color:var(--text); }}
+  section.about ol {{ padding-left:22px; margin:0; }}
+  section.about li {{ margin-bottom:6px; }}
+  section.about a {{ color:#9ec5ff; }}
+  .small {{ color:var(--muted); font-size:14px; }}
   @media (max-width: 560px) {{ header {{ flex-direction:column; text-align:center; }}
     article {{ gap:12px; padding:14px; }} article > img {{ width:64px; height:64px; }} h2 {{ font-size:17px; }} }}
 </style></head>
@@ -156,11 +162,34 @@ def page_html(cfg: dict, eps: list[dict]) -> str:
   <div>
     <h1>{escape(p["show_title"])}</h1>
     <p>{escape(p["show_description"])}</p>
-    <a class="btn" href="podcast://{feed.split("://", 1)[1]}">Follow in Podcasts</a>
-    <a class="btn ghost" href="feed.xml">RSS feed</a>
+    <a class="btn" href="podcast://{feed.split("://", 1)[1]}{p.get("feed_suffix", "")}">Follow in Podcasts</a>
+    <a class="btn ghost" href="feed.xml{p.get("feed_suffix", "")}">RSS feed</a>
+    <a class="btn ghost" href="{p["code_url"]}">GitHub</a>
   </div>
 </header>
 {chr(10).join(cards)}
+<section class="about">
+  <h3>Why turn articles into podcasts?</h3>
+  <p>Great long reads pile up as open tabs and never get read. Turning each one into a short conversation moves it
+  to time you already have, like a run, a commute or the dishes. Listening to two people talk it through is also
+  easier to follow and remember than a wall of text: the host asks the questions you'd ask, the guest explains with
+  the author's own details, and each chapter ends with a takeaway that is given a moment to sink in.</p>
+
+  <h3>How each episode is made</h3>
+  <ol>
+    <li><b>Read.</b> The article is fetched and split into sections.</li>
+    <li><b>Plan.</b> A language model groups the sections into chapters, each with one big idea and a memorable image to hang it on.</li>
+    <li><b>Write.</b> The model writes a host/guest conversation for each chapter, with transitions, reactions,
+      some pushback and a takeaway. An automatic check makes sure the article's numbers, names and terms made it into the script.</li>
+    <li><b>Voice.</b> A text-to-speech model reads the two parts, with pauses shaped for reactions, takeaways and chapter breaks.</li>
+    <li><b>Publish.</b> A cover is drawn, show notes list the links and resources worth following up, and the episode is added to this feed.</li>
+  </ol>
+  <p>Everything runs locally on a Mac. The script is written by Qwen4-35B-A3B, the voices are Phonon 13M by Gradium,
+  and the covers are drawn by ERNIE-Image-Turbo. The voices were picked in blind listening tests. About 30 minutes
+  per episode, almost all of it script writing.</p>
+  <p class="small">Code and prompts: <a href="{p["code_url"]}">{p["code_url"].split("://", 1)[1]}</a>.
+  Articles belong to their authors; episodes are made for personal listening.</p>
+</section>
 </main></body></html>
 """
 

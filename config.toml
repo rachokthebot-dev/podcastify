@@ -34,5 +34,7 @@ model = "qwen4"
 show_title = "Open Tabs"
 show_description = "The articles you meant to read, talked through. Friendly conversations that keep the details and make the key ideas stick."
 repo_dir = "~/claude/projects/podcast-feed"
+code_url = "https://github.com/rachokthebot-dev/podcastify"
+feed_suffix = "?v=2"   # cache-buster: Apple's server held an old copy of the plain feed URL
 base_url = "https://rachokthebot-dev.github.io/podcast-feed"
 secret = ""          # set in config.local.toml (gitignored): an unguessable folder name; anyone with the feed URL can listen
