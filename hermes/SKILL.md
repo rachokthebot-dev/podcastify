@@ -40,7 +40,20 @@ Code: https://github.com/rachokthebot-dev/podcastify
      obvious, and pass `--author "Name"`.
    - If the title is wrong, pass `--title "..."`.
    - If it warns **very little text**, the page needs a login or JavaScript. Tell the user and stop.
-2. **Start it in the background.** It takes about 30 minutes:
+   - If it fails with **"refused automated access"** (HTTP 403, 429 or a redirect loop), the site blocks bots.
+     Do NOT try to get around it: no other user agents, headless browsers, scraping skills, proxies or
+     archive/cache mirrors. Tell the user the site blocks automated access, and ask them to send the article as
+     one of these:
+     - pasted text
+     - a saved page (.html)
+     - a .txt or .md file
+
+     Then save pasted text to `~/claude/data/podcasts/inbox/<slug>.md` (first line `# Title`). For a file they
+     send, use the path Hermes saved it to, under `~/.hermes/cache/documents/`. Run the preview with
+     `uv run podcastify --file <path> --source-url "<URL>" --check`, and pass `--author` if it's missing.
+3. **For a saved article**, the background command in step 4 uses `--file <path> --source-url "<URL>"` in place of
+   `"<URL>"`. Everything else is the same.
+4. **Start it in the background.** It takes about 30 minutes:
    ```bash
    cd ~/claude/projects/podcastify && mkdir -p ~/claude/data/podcasts/logs && \
    nohup caffeinate -i uv run podcastify "<URL>" --notify [--author "Name"] \
@@ -48,7 +61,7 @@ Code: https://github.com/rachokthebot-dev/podcastify
    ```
    `--notify` sends the user a Telegram message through this bot when the episode is in the feed, or if it fails.
    Don't wait for it or poll it.
-3. **Reply right away** with the title, the author, roughly how long until it's ready (about 30 minutes), and that
+5. **Reply right away** with the title, the author, roughly how long until it's ready (about 30 minutes), and that
    a Telegram message will arrive when it's done. Mention that replies may be slower meanwhile, because the
    pipeline shares the local model.
 

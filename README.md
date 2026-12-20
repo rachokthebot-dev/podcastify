@@ -113,7 +113,8 @@ uv run podcastify --publish DIR       # publish an existing episode
 uv run podcastify --remove NAME       # remove an episode (folder name) from the feed
 ```
 
-Other options: `--check` previews the title, author and length without generating anything. `--list` shows the feed.
+Sites that block automated access (HTTP 403) aren't worked around: save the article and run
+`--file PATH --source-url URL` (.txt, .md or .html). Other options: `--check` previews the title, author and length without generating anything. `--list` shows the feed.
 `--notify` sends a Telegram message through the Hermes bot when the run finishes or fails; the chat id goes in
 `config.local.toml` `[notify] telegram_chat`.
 

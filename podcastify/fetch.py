@@ -1,6 +1,7 @@
 """URL -> (title, author, markdown with '## ' section headings)."""
 import json
 import re
+import urllib.error
 import urllib.request
 
 import trafilatura
@@ -8,9 +9,19 @@ import trafilatura
 UA = {"User-Agent": "Mozilla/5.0 podcastify"}
 
 
+class Blocked(RuntimeError):
+    """The site refused automated access. Don't work around it: ask the user for the text (--file)."""
+
+
 def _get(url: str) -> bytes:
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
-        return r.read()
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
+            return r.read()
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403, 429) or 300 <= e.code < 400:
+            raise Blocked(f"{url} refused automated access (HTTP {e.code}). Save the article (text, Markdown or "
+                          f"HTML) and run with --file PATH --source-url {url}") from e
+        raise
 
 
 def _x(url: str):
@@ -47,6 +58,22 @@ def fetch(url: str):
     return (meta.title if meta else url), author, md
 
 
+def from_file(path: str):
+    """A saved article: .html/.htm is extracted like a web page; anything else is read as text/Markdown."""
+    raw = open(path, encoding="utf-8", errors="replace").read()
+    if path.lower().endswith((".html", ".htm")):
+        meta = trafilatura.extract_metadata(raw)
+        md = trafilatura.extract(raw, output_format="markdown", include_comments=False) or ""
+        md = re.sub(r"^#{1,6} ", "## ", md, flags=re.M)
+        author = meta.author if meta and meta.author else ""
+        return (meta.title if meta and meta.title else ""), ("" if author.lower() in {"author", "admin"} else author), md
+    first = next((l for l in raw.splitlines() if l.strip()), "")
+    title = first.strip("# ").strip()[:120]
+    if first.lstrip().startswith("#"):          # the file's own title line isn't a section
+        raw = raw.replace(first, "", 1)
+    return title, "", re.sub(r"^#{1,6} ", "## ", raw, flags=re.M).strip()
+
+
 def sections(md: str):
     """Split markdown on '## ' headings -> [{'title', 'text'}]. Text before the first heading is 'Introduction'."""
     out, title, buf = [], "Introduction", []
@@ -71,6 +98,13 @@ def sections(md: str):
 
 def links(url: str) -> list[dict]:
     """Hyperlinks inside the article body: [{'text', 'url'}], in order, deduplicated by URL."""
+    try:
+        return _links(url)
+    except Blocked:
+        return []
+
+
+def _links(url: str) -> list[dict]:
     found = []
     m = re.search(r"(?:x|twitter)\.com/([^/]+)/status/(\d+)", url)
     if m:

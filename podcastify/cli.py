@@ -8,6 +8,7 @@
   podcastify --remove NAME       delete an episode (folder name) from the feed
   podcastify --list              episodes currently in the feed
   podcastify URL --check         preview title, author, sections and length without generating anything
+  podcastify --file PATH --source-url URL   use a saved article (.txt/.md/.html) when the site blocks automated access
 
 Add --notify to get a Telegram message (Hermes bot) when the run finishes or fails.
 
@@ -41,6 +42,8 @@ def main():
     ap.add_argument("--notify", action="store_true", help="Telegram message (Hermes bot) when done or failed")
     ap.add_argument("--list", action="store_true", help="list the episodes in the feed")
     ap.add_argument("--check", action="store_true", help="preview what would be fetched, then stop")
+    ap.add_argument("--file", help="saved article (.txt/.md/.html) instead of fetching the URL")
+    ap.add_argument("--source-url", help="original article URL for the show notes (with --file)")
     ap.add_argument("--config", default=str(ROOT / "config.toml"))
     a = ap.parse_args()
     sys.stdout.reconfigure(line_buffering=True)
@@ -83,7 +86,11 @@ def run(a, cfg) -> str:
             (d / "script.json").write_text(json.dumps(doc, indent=2, ensure_ascii=False))
             print(f"script rewritten in {(time.time() - t0) / 60:.1f} min")
     else:
-        title, author, md = fetch.fetch(a.url)
+        if a.file:
+            title, author, md = fetch.from_file(a.file)
+            a.url = a.source_url or a.url or ""
+        else:
+            title, author, md = fetch.fetch(a.url)
         title, author = a.title or title, a.author or author or "the author"
         secs = fetch.sections(md)
         if a.check:
