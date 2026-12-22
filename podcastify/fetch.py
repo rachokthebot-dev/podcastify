@@ -24,13 +24,47 @@ def _get(url: str) -> bytes:
         raise
 
 
+MD_LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
+
+
+def _dedupe(found: list[dict]) -> list[dict]:
+    seen, out = set(), []
+    for f in found:
+        key = f["url"].split("#")[0].rstrip("/")
+        if key not in seen and f["text"]:
+            seen.add(key)
+            out.append(f)
+    return out
+
+
+def _article_links(a: dict) -> list[dict]:
+    """Links inside an X article (Draft.js blocks + entity map)."""
+    ents = {int(e["key"]): e["value"] for e in a.get("content", {}).get("entityMap", [])}
+    found = []
+    for b in a.get("content", {}).get("blocks", []):
+        for r in b.get("entityRanges", []):
+            e = ents.get(int(r["key"]), {})
+            if e.get("type") == "LINK":
+                found.append({"text": b["text"][r["offset"]:r["offset"] + r["length"]].strip(), "url": e["data"]["url"]})
+    return _dedupe(found)
+
+
+def _html_links(html: str) -> list[dict]:
+    md = trafilatura.extract(html, output_format="markdown", include_links=True) or ""
+    return _dedupe([{"text": t.strip(), "url": u} for t, u in MD_LINK.findall(md)])
+
+
+def _clean_author(author: str) -> str:
+    return "" if author.strip().lower() in {"author", "admin", "by", "staff"} else author   # page labels, not names
+
+
 def _x(url: str):
     m = re.search(r"(?:x|twitter)\.com/([^/]+)/status/(\d+)", url)
     t = json.loads(_get(f"https://api.fxtwitter.com/{m[1]}/status/{m[2]}"))["tweet"]
     a = t.get("article")
     author = t["author"]["name"]
     if not a:   # plain tweet / thread head
-        return t["text"][:80], author, t["text"]
+        return t["text"][:80], author, t["text"], []
     out = []
     for b in a["content"]["blocks"]:
         text, kind = b["text"].strip(), b["type"]
@@ -42,36 +76,36 @@ def _x(url: str):
             out.append("- " + text)
         else:
             out.append(text)
-    return a["title"].strip(), author, "\n\n".join(out)
+    return a["title"].strip(), author, "\n\n".join(out), _article_links(a)
 
 
-def fetch(url: str):
-    if re.search(r"(?:x|twitter)\.com/[^/]+/status/", url):
-        return _x(url)
-    html = _get(url).decode("utf-8", "replace")
+def _from_html(html: str, fallback_title: str = ""):
     meta = trafilatura.extract_metadata(html)
     md = trafilatura.extract(html, output_format="markdown", include_comments=False) or ""
     md = re.sub(r"^#{1,6} ", "## ", md, flags=re.M)
-    author = meta.author if meta and meta.author else ""
-    if author.strip().lower() in {"author", "admin", "by", "staff"}:   # a page label, not a name
-        author = ""
-    return (meta.title if meta else url), author, md
+    author = _clean_author(meta.author if meta and meta.author else "")
+    return (meta.title if meta and meta.title else fallback_title), author, md, _html_links(html)
+
+
+def fetch(url: str):
+    """URL -> (title, author, markdown, links). Links come from the same download (no second fetch)."""
+    if re.search(r"(?:x|twitter)\.com/[^/]+/status/", url):
+        return _x(url)
+    return _from_html(_get(url).decode("utf-8", "replace"), url)
 
 
 def from_file(path: str):
-    """A saved article: .html/.htm is extracted like a web page; anything else is read as text/Markdown."""
+    """A saved article (.html/.htm, or text/Markdown) -> (title, author, markdown, links)."""
     raw = open(path, encoding="utf-8", errors="replace").read()
     if path.lower().endswith((".html", ".htm")):
-        meta = trafilatura.extract_metadata(raw)
-        md = trafilatura.extract(raw, output_format="markdown", include_comments=False) or ""
-        md = re.sub(r"^#{1,6} ", "## ", md, flags=re.M)
-        author = meta.author if meta and meta.author else ""
-        return (meta.title if meta and meta.title else ""), ("" if author.lower() in {"author", "admin"} else author), md
+        return _from_html(raw)
     first = next((l for l in raw.splitlines() if l.strip()), "")
     title = first.strip("# ").strip()[:120]
     if first.lstrip().startswith("#"):          # the file's own title line isn't a section
         raw = raw.replace(first, "", 1)
-    return title, "", re.sub(r"^#{1,6} ", "## ", raw, flags=re.M).strip()
+    found = _dedupe([{"text": t.strip(), "url": u} for t, u in MD_LINK.findall(raw)])
+    raw = MD_LINK.sub(r"\1", raw)              # keep link text for speech, drop the URLs
+    return title, "", re.sub(r"^#{1,6} ", "## ", raw, flags=re.M).strip(), found
 
 
 def sections(md: str):
@@ -97,31 +131,8 @@ def sections(md: str):
 
 
 def links(url: str) -> list[dict]:
-    """Hyperlinks inside the article body: [{'text', 'url'}], in order, deduplicated by URL."""
+    """Fallback for episodes made before links were saved at fetch time. Never raises."""
     try:
-        return _links(url)
-    except Exception:   # links are optional show-notes extras: a blocked, missing or flaky page never stops publishing
+        return fetch(url)[3]
+    except Exception:   # optional show-notes extras: a blocked, missing or flaky page never stops publishing
         return []
-
-
-def _links(url: str) -> list[dict]:
-    found = []
-    m = re.search(r"(?:x|twitter)\.com/([^/]+)/status/(\d+)", url)
-    if m:
-        a = json.loads(_get(f"https://api.fxtwitter.com/{m[1]}/status/{m[2]}"))["tweet"].get("article") or {}
-        ents = {int(e["key"]): e["value"] for e in a.get("content", {}).get("entityMap", [])}
-        for b in a.get("content", {}).get("blocks", []):
-            for r in b.get("entityRanges", []):
-                e = ents.get(int(r["key"]), {})
-                if e.get("type") == "LINK":
-                    found.append({"text": b["text"][r["offset"]:r["offset"] + r["length"]].strip(), "url": e["data"]["url"]})
-    else:
-        md = trafilatura.extract(_get(url).decode("utf-8", "replace"), output_format="markdown", include_links=True) or ""
-        found = [{"text": t.strip(), "url": u} for t, u in re.findall(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", md)]
-    seen, out = set(), []
-    for f in found:
-        key = f["url"].split("#")[0].rstrip("/")
-        if key not in seen and f["text"]:
-            seen.add(key)
-            out.append(f)
-    return out

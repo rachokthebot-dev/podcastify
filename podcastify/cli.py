@@ -82,20 +82,21 @@ def run(a, cfg) -> str:
         doc = json.loads((d / "script.json").read_text())
         if a.rescript:
             t0 = time.time()
-            doc = script.build(cfg, doc["title"], doc["author"], doc["sections"]) | {"url": doc.get("url")}
+            doc = script.build(cfg, doc["title"], doc["author"], doc["sections"]) | {
+                "url": doc.get("url"), **({"found_links": doc["found_links"]} if "found_links" in doc else {})}
             (d / "script.json").write_text(json.dumps(doc, indent=2, ensure_ascii=False))
             print(f"script rewritten in {(time.time() - t0) / 60:.1f} min")
     else:
         if a.file:
-            title, author, md = fetch.from_file(a.file)
+            title, author, md, found = fetch.from_file(a.file)
             a.url = a.source_url or a.url or ""
         else:
-            title, author, md = fetch.fetch(a.url)
+            title, author, md, found = fetch.fetch(a.url)
         title, author = a.title or title, a.author or author or "the author"
         secs = fetch.sections(md)
         if a.check:
             words = len(md.split())
-            print(f"title: {title}\nauthor: {author}\nwords: {words}\nsections: {len(secs)}\n"
+            print(f"title: {title}\nauthor: {author}\nwords: {words}\nsections: {len(secs)}\nlinks: {len(found)}\n"
                   f"first words: {md[:200].strip()!r}")
             if author == "the author":
                 print("WARNING: no author found; pass --author")
@@ -108,7 +109,7 @@ def run(a, cfg) -> str:
         print(f"{title} by {author}: {len(secs)} sections, {len(md.split())} words -> {d}")
         t0 = time.time()
         doc = script.build(cfg, title, author, secs)
-        doc["url"] = a.url
+        doc["url"], doc["found_links"] = a.url, found
         (d / "script.json").write_text(json.dumps(doc, indent=2, ensure_ascii=False))
         print(f"script written in {(time.time() - t0) / 60:.1f} min")
         if a.script_only:

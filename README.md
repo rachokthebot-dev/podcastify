@@ -32,7 +32,7 @@ URL ─fetch─▶ sections ─Qwen4─▶ host/guest script ─Phonon─▶ MP3
    - a soft chime between chapters
 
    ffmpeg encodes an MP3 with ID3 chapter markers.
-5. **Show notes.** The LLM keeps only the article's substantial links (papers, in-depth posts, talks) and lists
+5. **Show notes.** Links are captured from the same download as the article text (no second fetch). The LLM keeps only the article's substantial links (papers, in-depth posts, talks) and lists
    named resources worth looking up, each with a search link. It drops homepages and famous products. The original
    article is always linked.
 6. **Art and publishing.**

@@ -25,7 +25,9 @@ def _extras(cfg: dict, doc: dict, ep_dir: Path, log=print) -> dict:
     """Non-trivial links and named resources for the show notes; computed once and cached in script.json."""
     if "resources" not in doc and doc.get("sections"):
         log("  picking links and resources for the show notes")
-        found = fetch.links(doc["url"]) if doc.get("url") else []
+        found = doc.get("found_links")   # saved from the initial fetch; older episodes fall back to a re-fetch
+        if found is None:
+            found = fetch.links(doc["url"]) if doc.get("url") else []
         listed = "\n".join(f'{i}. {l["text"]} -> {l["url"]}' for i, l in enumerate(found)) or "(none)"
         text = "\n\n".join(s["text"] for s in doc["sections"])
         out = script.ask(cfg, script.prompt("resources", title=doc["title"], author=doc["author"], text=text, links=listed),
