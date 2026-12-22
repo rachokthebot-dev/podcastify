@@ -35,6 +35,8 @@ Rules:
 - Length: at most {words} words in total. That is tight: be dense, keep every specific, skip filler and
   repetition. Cover every section; do not skip small ones.
 - Spoken English, no stage directions, no emojis, no sound effects, no "welcome back".
+- Never read out URLs, web addresses, file names, IDs, codes or link dates. If a source matters, name it
+  ("Google's earnings report", "a postmortem he links") and leave the address to the show notes.
 - kind: "reaction" for short reactions (under 8 words), "takeaway" for the takeaway lines, "talk" for everything else.
 {extra}
 

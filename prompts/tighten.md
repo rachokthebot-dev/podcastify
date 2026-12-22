@@ -6,7 +6,7 @@ Keep:
 - the host's curious, warm voice and the natural back-and-forth: the opening transition, a few short reactions,
   the host's pushback, a couple of the light disfluencies ("um", "I mean", restarts), and the two "takeaway" lines at the end (keep their kind)
 
-Cut: repetition, filler questions ("any caveats?", "what else?"), the guest restating what was just said,
+Cut: any URLs, web addresses, IDs or codes read aloud (name the source instead), repetition, filler questions ("any caveats?", "what else?"), the guest restating what was just said,
 throat-clearing, and long lead-ins. Merge short exchanges. Never add new facts.
 
 Dialogue:

@@ -25,6 +25,16 @@ def _get(url: str) -> bytes:
 
 
 MD_LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
+BARE_URL = re.compile(r"<?\b(?:https?://|www\.)\S+?>?(?=[)\].,;:!?]*(?:\s|$))")
+
+
+def speakable(md: str) -> str:
+    """Article text for the script: [text](url) -> text, bare URLs removed (they live in the show notes)."""
+    md = MD_LINK.sub(r"\1", md)
+    md = BARE_URL.sub("", md)
+    md = re.sub(r"\(\s*\)|\[\s*\]", "", md)              # brackets that only held a URL
+    md = re.sub(r"[ \t]+([.,;:!?])", r"\1", md)          # no space before punctuation
+    return re.sub(r"[ \t]{2,}", " ", md)
 
 
 def _dedupe(found: list[dict]) -> list[dict]:
@@ -64,7 +74,7 @@ def _x(url: str):
     a = t.get("article")
     author = t["author"]["name"]
     if not a:   # plain tweet / thread head
-        return t["text"][:80], author, t["text"], []
+        return t["text"][:80], author, speakable(t["text"]), []
     out = []
     for b in a["content"]["blocks"]:
         text, kind = b["text"].strip(), b["type"]
@@ -76,7 +86,7 @@ def _x(url: str):
             out.append("- " + text)
         else:
             out.append(text)
-    return a["title"].strip(), author, "\n\n".join(out), _article_links(a)
+    return a["title"].strip(), author, speakable("\n\n".join(out)), _article_links(a)
 
 
 def _from_html(html: str, fallback_title: str = ""):
@@ -84,7 +94,7 @@ def _from_html(html: str, fallback_title: str = ""):
     md = trafilatura.extract(html, output_format="markdown", include_comments=False) or ""
     md = re.sub(r"^#{1,6} ", "## ", md, flags=re.M)
     author = _clean_author(meta.author if meta and meta.author else "")
-    return (meta.title if meta and meta.title else fallback_title), author, md, _html_links(html)
+    return (meta.title if meta and meta.title else fallback_title), author, speakable(md), _html_links(html)
 
 
 def fetch(url: str):
@@ -104,8 +114,8 @@ def from_file(path: str):
     if first.lstrip().startswith("#"):          # the file's own title line isn't a section
         raw = raw.replace(first, "", 1)
     found = _dedupe([{"text": t.strip(), "url": u} for t, u in MD_LINK.findall(raw)])
-    raw = MD_LINK.sub(r"\1", raw)              # keep link text for speech, drop the URLs
-    return title, "", re.sub(r"^#{1,6} ", "## ", raw, flags=re.M).strip(), found
+    found += _dedupe([{"text": u, "url": u} for u in re.findall(r"https?://[^\s)>\]]+", MD_LINK.sub("", raw))])
+    return title, "", re.sub(r"^#{1,6} ", "## ", speakable(raw), flags=re.M).strip(), _dedupe(found)
 
 
 def sections(md: str):

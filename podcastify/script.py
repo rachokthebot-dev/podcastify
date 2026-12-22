@@ -47,7 +47,10 @@ def ask(cfg: dict, text: str, schema: dict, retries: int = 3) -> dict:
 
 
 def specifics(text: str) -> set[str]:
-    """Checkable details: numbers, acronyms (RSI, SOTA) and names: capitalized words used mid-sentence."""
+    """Checkable details: numbers, acronyms (RSI, SOTA) and names: capitalized words used mid-sentence.
+    URLs are removed first: IDs and dates inside link addresses are not details anyone should hear."""
+    from .fetch import speakable
+    text = speakable(text)
     out = set(re.findall(r"\d[\d,.]*\d|\d", text))
     for m in re.finditer(r"\b[A-Z][A-Za-z0-9]*(?:[-–][A-Za-z0-9]+)*\b", text):
         w, before = m.group(), text[:m.start()].rstrip(" (\"'“")
