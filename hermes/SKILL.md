@@ -36,11 +36,11 @@ Use only these options: `--author`, `--title`, `--file` and `--source-url`. Ther
 
 ## Tweet links (x.com / twitter.com)
 
-A tweet URL always comes back `TOO SHORT` — the page needs JavaScript. Resolve the tweet first: fetch `https://api.fxtwitter.com/<user>/status/<id>`; the JSON `raw_text.facets[].replacement` fields give the real article URL behind any t.co link. Podcastify that URL. If the tweet links to nothing and is the content itself, handle it like `TOO SHORT`.
+Try `podcastify-go` on the tweet URL first: X long-form **articles** work directly (title, author and links included). A **plain tweet** that just links somewhere comes back `TOO SHORT`. Then resolve it: fetch `https://api.fxtwitter.com/<user>/status/<id>`, and the JSON `raw_text.facets[].replacement` fields give the real URL behind any t.co link. Podcastify that URL. If the tweet links to nothing and is the content itself, handle it like `TOO SHORT`.
 
 ## ERROR with HTTP 404: verify before giving up
 
-An origin can flap (mid-deploy, CDN inconsistency) even when the page is live and indexed. Before reporting failure: web-search the article title — if it's indexed anywhere (Google, HN), the 404 is transient, not a dead link. For static-site/GitHub Pages blogs, the source is usually a public repo: check recent commits via the GitHub API (`api.github.com/repos/<owner>/<repo>/commits`), then fetch the post's raw markdown from `raw.githubusercontent.com` (Jekyll posts live under `_posts/`). Strip frontmatter, save to the inbox with `# Title` first, and run `--file` like `BLOCKED`.
+An origin can flap (mid-deploy, CDN inconsistency) even when the page is live and indexed. Before reporting failure: web-search the article title — if it's indexed anywhere (Google, HN), the 404 is transient, not a dead link. For static-site/GitHub Pages blogs, the source is usually a public repo: check recent commits via the GitHub API (`api.github.com/repos/<owner>/<repo>/commits`), then fetch the post's raw markdown from `raw.githubusercontent.com` (Jekyll posts live under `_posts/`). Strip frontmatter, save to the inbox with `# Title` first, and run `--file` like `BLOCKED` (Markdown links in the file are kept for the show notes).
 
 ## Other requests
 
