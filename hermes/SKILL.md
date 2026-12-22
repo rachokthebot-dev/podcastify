@@ -30,9 +30,17 @@ It prints one verdict word on the first line. Do what it says, and nothing else:
 | `BLOCKED` | The site blocks bots. Never try to get around it. Ask the user to paste the text. Save it to `~/claude/data/podcasts/inbox/<slug>.md` with `# Title` as the first line, then run `podcastify-go --file <path> --source-url "<URL>"`. |
 | `TOO SHORT` | The page needs a login or JavaScript. Ask the user to paste the text, then handle it like `BLOCKED`. |
 | `BUSY` | An episode is already being made. Tell the user and offer to start this one after it. |
-| `ERROR` | Show the user the error lines. Don't retry with different options. |
+| `ERROR` | Show the user the error lines. Don't retry with different options — except HTTP 404: check "ERROR with HTTP 404" below first. |
 
 Use only these options: `--author`, `--title`, `--file` and `--source-url`. There are no others; never invent any.
+
+## Tweet links (x.com / twitter.com)
+
+A tweet URL always comes back `TOO SHORT` — the page needs JavaScript. Resolve the tweet first: fetch `https://api.fxtwitter.com/<user>/status/<id>`; the JSON `raw_text.facets[].replacement` fields give the real article URL behind any t.co link. Podcastify that URL. If the tweet links to nothing and is the content itself, handle it like `TOO SHORT`.
+
+## ERROR with HTTP 404: verify before giving up
+
+An origin can flap (mid-deploy, CDN inconsistency) even when the page is live and indexed. Before reporting failure: web-search the article title — if it's indexed anywhere (Google, HN), the 404 is transient, not a dead link. For static-site/GitHub Pages blogs, the source is usually a public repo: check recent commits via the GitHub API (`api.github.com/repos/<owner>/<repo>/commits`), then fetch the post's raw markdown from `raw.githubusercontent.com` (Jekyll posts live under `_posts/`). Strip frontmatter, save to the inbox with `# Title` first, and run `--file` like `BLOCKED`.
 
 ## Other requests
 
