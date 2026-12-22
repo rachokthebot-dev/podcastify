@@ -100,7 +100,7 @@ def links(url: str) -> list[dict]:
     """Hyperlinks inside the article body: [{'text', 'url'}], in order, deduplicated by URL."""
     try:
         return _links(url)
-    except Blocked:
+    except Exception:   # links are optional show-notes extras: a blocked, missing or flaky page never stops publishing
         return []
 
 
