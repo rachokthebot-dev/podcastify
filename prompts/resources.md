@@ -11,6 +11,8 @@ opening afterwards, not trivia.
    name: as a listener would search for it, with author or publisher when the article gives it
    (e.g. "Creating a World Enterprise (Harvard Business Review, 1959)"). why: one short line on why it matters here.
 
+Write names and reasons in English (keep original names of products, people and companies).
+
 Fewer is better: at most 8 links and 8 resources. It's fine to return none.
 
 Article: "{title}" by {author}
