@@ -16,6 +16,11 @@ Also write art_scene: one vivid, concrete visual metaphor for the whole article 
 
 And hook: the article's most surprising or provocative claim, in one sentence, to open the episode.
 
+And episode_title: the article's title in English (translate it faithfully if the article is in another language;
+keep it unchanged if it is already English).
+
+Write everything in English (titles, big ideas, hooks), even when the article is in another language.
+
 Article: "{title}" by {author}
 {numbered}
 

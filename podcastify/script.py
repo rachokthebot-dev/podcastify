@@ -78,9 +78,9 @@ PLAN_SCHEMA = {
             "title": {"type": "string"}, "first_section": {"type": "integer"}, "last_section": {"type": "integer"},
             "big_idea": {"type": "string"}, "memory_hook": {"type": "string"}},
             "required": ["title", "first_section", "last_section", "big_idea", "memory_hook"]}},
-        "hook": {"type": "string"}, "art_scene": {"type": "string"},
+        "hook": {"type": "string"}, "art_scene": {"type": "string"}, "episode_title": {"type": "string"},
     },
-    "required": ["chapters", "hook", "art_scene"],
+    "required": ["chapters", "hook", "art_scene", "episode_title"],
 }
 
 
@@ -91,6 +91,25 @@ def _valid_plan(plan: dict, n: int) -> bool:
             return False
         nxt = c["last_section"] + 1
     return nxt == n and bool(plan["chapters"])
+
+
+def foreign_share(lines: list[dict]) -> float:
+    """Share of letters outside the Latin script (the voices are English-only)."""
+    text = " ".join(l["text"] for l in lines)
+    import unicodedata
+    letters = [c for c in text if c.isalpha()]
+    return sum(not unicodedata.name(c, "").startswith("LATIN") for c in letters) / max(1, len(letters))
+
+
+def english(cfg: dict, text: str, schema: dict, log, what: str) -> list[dict]:
+    """ask() for a lines-list; one retry if it isn't in English."""
+    lines = ask(cfg, text, schema)["lines"]
+    if foreign_share(lines) > 0.05:
+        log(f"  {what}: not in English, retrying")
+        again = ask(cfg, text + "\n\nIMPORTANT: write every line in English.", schema, retries=1)["lines"]
+        if foreign_share(again) < foreign_share(lines):
+            lines = again
+    return lines
 
 
 def _words(lines: list[dict]) -> int:
@@ -116,9 +135,9 @@ def build(cfg: dict, title: str, author: str, secs: list[dict], log=print) -> di
     log(f"  plan: {len(chs)} chapters: " + " | ".join(c["title"] for c in chs))
 
     # 2. Opening.
-    plan["opening"] = ask(cfg, prompt("opening", hook=plan["hook"], chapters="\n".join(
+    plan["opening"] = english(cfg, prompt("opening", hook=plan["hook"], chapters="\n".join(
         f"- {c['title']}: {c['big_idea']}" for c in chs), **names),
-        {"type": "object", "properties": {"lines": LINES}, "required": ["lines"]})["lines"]
+        {"type": "object", "properties": {"lines": LINES}, "required": ["lines"]}, log, "opening")
 
     # 3. One conversation per chapter, budgeted by the chapter's share of the article.
     total_src = sum(len(s["text"].split()) for s in secs)
@@ -165,18 +184,29 @@ def build(cfg: dict, title: str, author: str, secs: list[dict], log=print) -> di
                 log(f"  chapter {n + 1}: tightened {before} -> {_words(lines)} words")
             else:
                 log(f"  chapter {n + 1}: tighten dropped specifics {sorted(set(miss_s) - set(miss))}, kept long version")
+        if foreign_share(lines) > 0.05:   # slipped into the article's language: the English voices can't read it
+            log(f"  chapter {n + 1}: not in English ({foreign_share(lines):.0%} non-Latin letters), retrying")
+            try:
+                again = ask(cfg, prompt("chapter", extra="IMPORTANT: the previous draft was not in English. Write every "
+                                        "line in English, translating the article faithfully.", **args),
+                            {"type": "object", "properties": {"lines": LINES}, "required": ["lines"]}, retries=1)["lines"]
+                if foreign_share(again) < foreign_share(lines):
+                    lines, miss = again, missing(src, " ".join(l["text"] for l in again))
+            except RuntimeError as e:
+                log(f"  chapter {n + 1}: English retry failed ({e})")
         c["lines"], c["missing"] = lines, miss
         c["coverage"] = round(1 - len(miss) / max(1, len(want)), 3)
         log(f"  chapter {n + 1} {c['title']!r}: {_words(lines)}/{words} words, coverage {c['coverage']:.2f}"
             f"{' missing ' + str(miss) if miss else ''} ({time.time() - t0:.0f}s)")
 
     # 4. Final recap.
-    plan["recap"] = ask(cfg, prompt("recap", chapters="\n".join(
+    plan["recap"] = english(cfg, prompt("recap", chapters="\n".join(
         f"- {c['title']}: {c['big_idea']} (memory hook: {c['memory_hook']})" for c in chs), **names),
-        {"type": "object", "properties": {"lines": LINES}, "required": ["lines"]})["lines"]
+        {"type": "object", "properties": {"lines": LINES}, "required": ["lines"]}, log, "recap")
     total = _words(plan["opening"]) + sum(_words(c["lines"]) for c in chs) + _words(plan["recap"])
     log(f"  script: {total} words ≈ {total / sc['words_per_minute']:.1f} min (target {sc['target_minutes']})")
-    return {"title": title, "author": author, "sections": secs, "plan": plan}
+    return {"title": plan.get("episode_title") or title, "original_title": title, "author": author,
+            "sections": secs, "plan": plan}
 
 
 def segments(doc: dict, cfg: dict) -> list[dict]:

@@ -34,6 +34,8 @@ Rules:
 - Explain jargon and acronyms the first time (e.g. RSI = recursive self-improvement, SOTA = state of the art).
 - Length: at most {words} words in total. That is tight: be dense, keep every specific, skip filler and
   repetition. Cover every section; do not skip small ones.
+- Write every line in English. If the article is in another language, translate it faithfully as you go
+  (keep names, numbers and terms; never switch languages mid-episode).
 - Spoken English, no stage directions, no emojis, no sound effects, no "welcome back".
 - Never read out URLs, web addresses, file names, IDs, codes or link dates. If a source matters, name it
   ("Google's earnings report", "a postmortem he links") and leave the address to the show notes.

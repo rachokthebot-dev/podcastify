@@ -47,8 +47,10 @@ def _notes(doc: dict) -> tuple[str, str]:
     chapters = [f'{n + 1}. {c["title"]}: {c["big_idea"]}' for n, c in enumerate(doc["plan"]["chapters"])]
     linked = " ".join(l["text"].lower() for l in doc.get("links", []))
     res = [r for r in doc.get("resources", []) if r["name"].lower() not in linked]
-    plain = [f'A conversation about "{doc["title"]}" by {doc["author"]}.']
-    html = [f'<p>A conversation about "<a href="{escape(doc["url"])}">{escape(doc["title"])}</a>" by {escape(doc["author"])}.</p>'
+    orig = doc.get("original_title")
+    also = f' (original title: "{orig}")' if orig and orig != doc["title"] else ""
+    plain = [f'A conversation about "{doc["title"]}" by {doc["author"]}{also}.']
+    html = [f'<p>A conversation about "<a href="{escape(doc["url"])}">{escape(doc["title"])}</a>" by {escape(doc["author"])}{escape(also)}.</p>'
             if doc.get("url") else f'<p>{escape(doc["title"])}</p>']
     if chapters:
         plain += ["", *chapters]

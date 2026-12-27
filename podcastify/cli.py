@@ -103,14 +103,17 @@ def run(a, cfg) -> str:
             if words < 300:
                 print("WARNING: very little text; the page may need a login or render with JavaScript")
             return ""
-        d = OUT / (time.strftime("%Y-%m-%d-") + re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:60])
-        d.mkdir(parents=True, exist_ok=True)
-        (d / "article.md").write_text(f"# {title}\n\n{md}")
-        print(f"{title} by {author}: {len(secs)} sections, {len(md.split())} words -> {d}")
+        print(f"{title} by {author}: {len(secs)} sections, {len(md.split())} words")
         t0 = time.time()
         doc = script.build(cfg, title, author, secs)
         doc["url"], doc["found_links"] = a.url, found
+        # Folder (and episode id) from the English title: non-Latin titles would otherwise collapse to digits.
+        slug = re.sub(r"[^a-z0-9]+", "-", doc["title"].lower()).strip("-")[:60] or "episode"
+        d = OUT / (time.strftime("%Y-%m-%d-") + slug)
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "article.md").write_text(f"# {title}\n\n{md}")
         (d / "script.json").write_text(json.dumps(doc, indent=2, ensure_ascii=False))
+        print(f"-> {d}")
         print(f"script written in {(time.time() - t0) / 60:.1f} min")
         if a.script_only:
             return f"Open Tabs: script ready for {title}\n{d / 'script.txt'}"

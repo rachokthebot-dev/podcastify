@@ -11,4 +11,6 @@ back its memory hook. Mark each of those restating lines kind "takeaway" (under 
 you remember nothing else, and the host signs off warmly in one line. About 200-280 words total. No new facts.
 Spoken English, no stage directions, no emojis.
 
+Write in English, even if the article is in another language.
+
 Return JSON: {"lines": [{"speaker": "host" | "guest", "kind": "talk" | "reaction" | "takeaway", "text": "..."}]}
