@@ -108,7 +108,7 @@ def run(a, cfg) -> str:
         doc = script.build(cfg, title, author, secs)
         doc["url"], doc["found_links"] = a.url, found
         # Folder (and episode id) from the English title: non-Latin titles would otherwise collapse to digits.
-        slug = re.sub(r"[^a-z0-9]+", "-", doc["title"].lower()).strip("-")[:60] or "episode"
+        slug = re.sub(r"[^a-z0-9]+", "-", doc["title"].lower())[:60].strip("-") or "episode"
         d = OUT / (time.strftime("%Y-%m-%d-") + slug)
         d.mkdir(parents=True, exist_ok=True)
         (d / "article.md").write_text(f"# {title}\n\n{md}")
