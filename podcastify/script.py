@@ -61,9 +61,34 @@ def specifics(text: str) -> set[str]:
     return out
 
 
+UNITS = {"GW": "gigawatt", "MW": "megawatt", "TB": "terabyte", "GB": "gigabyte", "AI": "a.i.", "AIs": "a.i."}
+
+
+def _said(token: str, low: str) -> bool:
+    """Was this specific mentioned? Accepts digits or the number in words ("40" ~ "forty"), and units spelled out."""
+    if token.lower() in low:
+        return True
+    if token in UNITS and UNITS[token] in low:
+        return True
+    plain = token.replace(",", "")
+    if re.fullmatch(r"\d+(\.\d+)?", plain):
+        try:
+            from num2words import num2words
+            words = num2words(float(plain) if "." in plain else int(plain)).replace("-", " ").replace(",", "")
+            norm = low.replace("-", " ")
+            if words in norm or (plain == "100" and "hundred" in norm):
+                return True
+            if len(plain) == 4 and plain.startswith(("19", "20")):   # years: "twenty twenty seven"
+                y = num2words(int(plain), to="year").replace("-", " ")
+                return y in norm
+        except Exception:
+            pass
+    return False
+
+
 def missing(source: str, spoken: str) -> list[str]:
     low = spoken.lower()
-    return sorted(s for s in specifics(source) if s.lower() not in low)
+    return sorted(s for s in specifics(source) if not _said(s, low))
 
 
 LINES = {"type": "array", "items": {"type": "object", "properties": {
