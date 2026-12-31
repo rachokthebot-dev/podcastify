@@ -37,4 +37,4 @@ fi
 log=$LOGS/$(date +%Y%m%d-%H%M%S).log
 nohup caffeinate -i uv run podcastify "$@" --notify > "$log" 2>&1 &
 echo "STARTED"; echo "$out" | grep -E "^(title|author|words):"
-echo "ready in about 30 minutes; a Telegram message will arrive when it is in the feed (log: $log)"
+echo "ready in about 10-15 minutes; a Telegram message will arrive when it is in the feed (log: $log)"

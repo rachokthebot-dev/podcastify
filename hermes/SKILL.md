@@ -25,7 +25,7 @@ It prints one verdict word on the first line. Do what it says, and nothing else:
 
 | Verdict | Do this |
 |---|---|
-| `STARTED` | Reply with the title and author, and say it'll be ready in ~30 min with a Telegram message when it's in the feed. Done. Don't poll. |
+| `STARTED` | Reply with the title and author, and say it'll be ready in ~10-15 min with a Telegram message when it's in the feed. Done. Don't poll. |
 | `NEED AUTHOR` | Find the author in the article text if it's obvious, otherwise ask the user. Re-run with `--author "Name"` added. |
 | `BLOCKED` | The site blocks bots. Never try to get around it. Ask the user to paste the text. Save it to `~/claude/data/podcasts/inbox/<slug>.md` with `# Title` as the first line, then run `podcastify-go --file <path> --source-url "<URL>"`. |
 | `TOO SHORT` | The page needs a login or JavaScript. Ask the user to paste the text, then handle it like `BLOCKED`. |

@@ -1,7 +1,8 @@
 # podcastify → Open Tabs
 
-Turn an article into a podcast episode you can listen to in Apple Podcasts. Everything runs locally on a Mac:
-a local LLM writes the script, a local TTS model voices it, and a local image model draws the cover.
+Turn an article into a podcast episode you can listen to in Apple Podcasts. Claude writes the script
+(through the Claude Code CLI, so the article text leaves your machine); the voices, cover art and show notes are made
+locally on a Mac. A fully local script writer is available with `writer = "local"`.
 
 The episode is a friendly two-person conversation, in the style of daily explainer shows: a curious host asks
 the questions a listener would, and a guest who has read the article closely explains it, staying close to the
@@ -11,7 +12,7 @@ in, and the episode closes with a recap of every chapter. Target length is 15–
 ## How it works
 
 ```
-URL ─fetch─▶ sections ─Qwen4─▶ host/guest script ─Phonon─▶ MP3 + chapters ─▶ feed.xml + show page (GitHub Pages)
+URL ─fetch─▶ sections ─Claude─▶ host/guest script ─Phonon─▶ MP3 + chapters ─▶ feed.xml + show page (GitHub Pages)
                                                         ERNIE ─▶ cover art ─┘
 ```
 
@@ -45,7 +46,8 @@ URL ─fetch─▶ sections ─Qwen4─▶ host/guest script ─Phonon─▶ MP3
 
 | Stage | Model | Why |
 |---|---|---|
-| Script | **Qwen4-35B-A3B** (UD-IQ4_XS, llama.cpp, JSON-schema constrained, reasoning low) | Best local model for faithful long-context extraction on a 32 GB M4. Any OpenAI-compatible endpoint with `response_format: json_schema` works. |
+| Script | **Claude** (`claude -p --model opus`, whole episode in one call; `podcastify/claude_writer.py`) | Won a blind naturalness test against the local writer (round 4 below). Uses your Claude subscription. |
+| Script (local) and show notes | Qwen4-35B-A3B behind an OpenAI-compatible endpoint with `response_format: json_schema` | Picks the show-notes links. Writes the script too if `writer = "local"`, using the per-chapter steps in "How it works". |
 | Voice | **[Phonon 13M](https://huggingface.co/gradium/phonon-13m-en)** (Gradium, gated: request access), voices **Easton** (host) and **Everly** (guest) | Won three blind listening rounds (below). It's tiny and fast. Licence CC BY-NC 4.0, so personal use only. Without access, set `model = ""` to use the public 31M. |
 | Voice (fallback) | [Kokoro-82M](https://huggingface.co/prince-canuma/Kokoro-82M) via [mlx-audio](https://github.com/Blaizzy/mlx-audio) | Fast and reliable, and has speed control; set `engine = "kokoro"`. |
 | Art | ERNIE-Image-Turbo (mflux, via `local-image`) | Renders title text cleanly most of the time. Re-roll the seed when it doesn't. |
@@ -58,16 +60,19 @@ blind as an episode in the feed.
 | 1 | Kokoro (2 voice pairs), Phonon 31M, Chatterbox Turbo, Qwen3-TTS 1.7B, VibeVoice 1.5B | **Phonon** |
 | 2 | Four Phonon voice pairs | **Easton/Everly** |
 | 3 | Phonon 31M vs 13M, both Easton/Everly | **13M** ("sounds more human") |
+| 4 | Scripts: old local prompts, new local prompts, Claude | **Claude** |
 
 - Higgs Audio v3 was dropped: its weights need PyTorch, and the community MLX conversion doesn't load.
 - The newer Phonon models (4.5M, 6.8M, 13M) are gated on Hugging Face. The 31M catalog voices work on 13M.
 
 ## Prompt design
 
-All prompts are in `prompts/` and are filled with `{placeholders}`. Edit them, then run `--rescript`.
+The default writer uses `claude/episode.md`; `plan`, `opening`, `chapter`, `tighten` and `recap` are for the local
+writer. All prompts are in `prompts/` and are filled with `{placeholders}`. Edit them, then run `--rescript`.
 
 | Prompt | Job | Key rules |
 |---|---|---|
+| `claude/episode.md` | The whole episode (default writer) | Two co-hosts, not an interview; varied rhythm; no stock phrases; every detail kept |
 | `plan.md` | Chapters, big ideas, memory hooks, cover scene | Chapters are contiguous and in article order, with no new claims |
 | `opening.md` | First 30–45 s | Host opens with the hook, introduces the topic, author and guest |
 | `chapter.md` | Each chapter's dialogue | See below |
@@ -87,7 +92,8 @@ Each line carries a `kind` (`talk` / `reaction` / `takeaway`) that drives the au
 
 ## Setup
 
-Requires macOS on Apple Silicon, [uv](https://docs.astral.sh/uv/), ffmpeg and a local LLM server.
+Requires macOS on Apple Silicon, [uv](https://docs.astral.sh/uv/), ffmpeg, a logged-in
+[Claude Code](https://claude.com/claude-code) CLI and a local LLM server.
 
 ```bash
 uv sync
@@ -127,8 +133,8 @@ needs one command per step. `bin/podcastify-go --status` reports progress.
 run in the background with `--notify`, and can list, re-voice or remove episodes.
 
 Add `--no-publish` to keep an episode local. Episodes go to `~/claude/data/podcasts/<date>-<slug>/`
-(`article.md`, `script.json`, `script.txt`, `episode.mp3`). A full run takes about 35 minutes on an M4 Mac mini,
-almost all of it script writing.
+(`article.md`, `script.json`, `script.txt`, `episode.mp3`). A full run takes about 10 minutes on an M4 Mac mini
+(script 1-3 min, voices under 1 min, the rest mostly cover art).
 
 **Listen:** in Apple Podcasts, go to Library → ⋯ → *Follow a Show by URL* and paste
 `https://<user>.github.io/<repo>/<secret>/feed.xml`. On the Mac it's File → Follow a Show by URL.

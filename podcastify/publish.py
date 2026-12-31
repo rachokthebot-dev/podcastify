@@ -188,9 +188,9 @@ def page_html(cfg: dict, eps: list[dict]) -> str:
     <li><b>Voice.</b> A text-to-speech model reads the two parts, with pauses shaped for reactions, takeaways and chapter breaks.</li>
     <li><b>Publish.</b> A cover is drawn, show notes list the links and resources worth following up, and the episode is added to this feed.</li>
   </ol>
-  <p>Everything runs locally on a Mac. The script is written by Qwen4-35B-A3B, the voices are Phonon 13M by Gradium,
-  and the covers are drawn by ERNIE-Image-Turbo. The voices were picked in blind listening tests. About 30 minutes
-  per episode, almost all of it script writing.</p>
+  <p>The script is written by Claude, which won a blind listening test against a local model. Everything else runs
+  on a Mac at home: the voices are Phonon 13M by Gradium, also picked in blind tests, and the covers are drawn by
+  ERNIE-Image-Turbo. An episode takes about 10 minutes to make.</p>
   <p class="small">Code and prompts: <a href="{p["code_url"]}">{p["code_url"].split("://", 1)[1]}</a>.
   Articles belong to their authors; episodes are made for personal listening.</p>
 </section>
