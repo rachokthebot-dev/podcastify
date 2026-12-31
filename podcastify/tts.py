@@ -95,3 +95,46 @@ def render(segs: list[dict], out_mp3: Path, title: str, author: str, engine: str
                         "-map_chapters", "1", "-ac", "1", "-codec:a", "libmp3lame", "-b:a", "96k", "-id3v2_version", "3",
                         str(out_mp3)], check=True)
     return t
+
+
+BACKCHANNELS = ["Mm-hm.", "Yeah.", "Right.", "Mm."]
+
+
+def mix_natural(lines: list[dict], voice: dict, speak, seed: int = 7) -> np.ndarray:
+    """Conversation-style mix (experimental): per-line loudness with slight variation instead of identical peaks,
+    varied gaps, small overlaps for cut-ins and quick reactions, and a soft "mm-hm" from the listener under long
+    turns. lines: [{speaker, kind, text}]; voice: {"host": id, "guest": id}."""
+    rng = np.random.default_rng(seed)
+    bc = {who: [speak(t, v, 1.0) for t in BACKCHANNELS] for who, v in voice.items()}
+
+    def level(a, db):
+        rms = np.sqrt(np.mean(a ** 2)) or 1e-6
+        return a * (10 ** (db / 20) / rms)
+
+    clips, t, prev = [], 0.0, None
+    for i, l in enumerate(lines):
+        a = level(speak(l["text"], voice[l["speaker"]], 1.0), -20 + rng.uniform(-1.5, 1.5))
+        if prev is None:
+            gap = 0.0
+        elif prev["speaker"] == l["speaker"]:
+            gap = rng.uniform(0.12, 0.3)
+        elif prev["text"].rstrip().endswith("—"):
+            gap = -rng.uniform(0.1, 0.2)                      # cut-in
+        elif l.get("kind") == "reaction":
+            gap = rng.uniform(-0.08, 0.12)                    # quick reaction, may overlap slightly
+        elif prev.get("kind") == "takeaway":
+            gap = rng.uniform(1.1, 1.5)                       # let it sink in
+        else:
+            gap = rng.uniform(0.18, 0.55)
+        start = max(0.0, t + gap)
+        clips.append((start, a))
+        other = "guest" if l["speaker"] == "host" else "host"
+        if len(l["text"].split()) > 22 and rng.random() < 0.6:   # listener backchannel under a long turn
+            b = level(bc[other][rng.integers(len(bc[other]))], -29)
+            clips.append((start + len(a) / SR * rng.uniform(0.4, 0.65), b))
+        t, prev = start + len(a) / SR, l
+    out = np.zeros(int((max(s + len(a) / SR for s, a in clips) + 0.5) * SR), dtype=np.float32)
+    for s, a in clips:
+        i = int(s * SR)
+        out[i:i + len(a)] += a[:len(out) - i]
+    return (out / max(1.0, np.abs(out).max() / 0.95)).astype(np.float32)
