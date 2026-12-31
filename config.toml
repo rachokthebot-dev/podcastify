@@ -10,6 +10,7 @@ guest = "Everly"       # guest who explains the article
 speed = 1.0            # Kokoro only
 
 [pacing]
+style = "natural"        # conversation mix: varied gaps, cut-ins, soft mm-hm (won 2026-12-31); "fixed" = old stitching
 talk_pause_s = 0.45      # gap after a normal line
 reaction_pause_s = 0.25  # gap after a quick reaction ("Huh.", "Wait, really?")
 takeaway_pause_s = 1.8   # silence after a key takeaway so it sinks in
@@ -27,7 +28,9 @@ max_parts = 5          # article sections are grouped into this many chapters at
 coverage_min = 0.85    # share of the source's numbers/names/acronyms each chapter must mention (else one retry)
 
 [llm]
-url = "http://127.0.0.1:11500/v1/chat/completions"
+writer = "claude"          # script writer: "claude" (claude -p, your subscription; won the 2026-12-31 blind test) or "local"
+script_model = "opus"      # model for claude -p
+url = "http://127.0.0.1:11500/v1/chat/completions"   # local model: show-notes picking, and the script when writer = "local"
 model = "qwen4"
 
 [publish]

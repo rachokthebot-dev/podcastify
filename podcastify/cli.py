@@ -22,7 +22,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from . import fetch, notify, publish, script, tts
+from . import claude_writer, fetch, notify, publish, script, tts
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = Path.home() / "claude/data/podcasts"
@@ -62,6 +62,13 @@ def main():
         notify.telegram(cfg, msg)
 
 
+def write_script(cfg, title, author, secs):
+    """Claude (CLI) writes the script by default since the 2026-12-31 blind test; [llm] writer = "local" uses Qwen4."""
+    if cfg["llm"].get("writer", "claude") == "claude":
+        return claude_writer.build(cfg, title, author, secs)
+    return script.build(cfg, title, author, secs)
+
+
 def run(a, cfg) -> str:
     """Do the requested work; return a one-line summary for the notification."""
     p = cfg["publish"]
@@ -82,7 +89,7 @@ def run(a, cfg) -> str:
         doc = json.loads((d / "script.json").read_text())
         if a.rescript:
             t0 = time.time()
-            doc = script.build(cfg, doc["title"], doc["author"], doc["sections"]) | {
+            doc = write_script(cfg, doc.get("original_title") or doc["title"], doc["author"], doc["sections"]) | {
                 "url": doc.get("url"), **({"found_links": doc["found_links"]} if "found_links" in doc else {})}
             (d / "script.json").write_text(json.dumps(doc, indent=2, ensure_ascii=False))
             print(f"script rewritten in {(time.time() - t0) / 60:.1f} min")
@@ -105,7 +112,7 @@ def run(a, cfg) -> str:
             return ""
         print(f"{title} by {author}: {len(secs)} sections, {len(md.split())} words")
         t0 = time.time()
-        doc = script.build(cfg, title, author, secs)
+        doc = write_script(cfg, title, author, secs)
         doc["url"], doc["found_links"] = a.url, found
         # Folder (and episode id) from the English title: non-Latin titles would otherwise collapse to digits.
         slug = re.sub(r"[^a-z0-9]+", "-", doc["title"].lower())[:60].strip("-") or "episode"
@@ -122,8 +129,12 @@ def run(a, cfg) -> str:
     (d / "script.txt").write_text("\n\n".join(
         (f"=== {s['chapter']} ===\n" if s["chapter"] else "") + f"[{s['voice']}] {s['text']}" for s in segs))
     t0 = time.time()
-    dur = tts.render(segs, d / "episode.mp3", doc["title"], doc["author"], cfg["voices"].get("engine", "kokoro"),
-                     cfg["voices"].get("model", ""))
+    v = cfg["voices"]
+    if cfg["pacing"].get("style", "natural") == "natural":
+        dur = tts.render_natural(doc, {"host": v["host"], "guest": v["guest"]}, d / "episode.mp3",
+                                 v.get("engine", "kokoro"), v.get("model", ""))
+    else:
+        dur = tts.render(segs, d / "episode.mp3", doc["title"], doc["author"], v.get("engine", "kokoro"), v.get("model", ""))
     print(f"{d / 'episode.mp3'}: {dur / 60:.1f} min audio, rendered in {(time.time() - t0) / 60:.1f} min")
     if a.no_publish:
         return f'Open Tabs: rendered "{doc["title"]}" ({dur / 60:.0f} min), not published\n{d / "episode.mp3"}'

@@ -65,6 +65,44 @@ def speaker(engine: str, model: str = ""):
     raise ValueError(f"unknown TTS engine {engine!r}")
 
 
+def encode(audio: np.ndarray, chapters: list, t: float, out_mp3: Path, title: str, author: str) -> None:
+    """WAV -> MP3 with ID3 title/artist and chapter markers."""
+    with tempfile.TemporaryDirectory() as d:
+        wav, meta = Path(d) / "a.wav", Path(d) / "meta.txt"
+        sf.write(wav, audio, SR)
+        esc = lambda x: "".join("\\" + ch if ch in "=;#\\" else ch for ch in x).replace("\n", " ")
+        lines = [";FFMETADATA1", f"title={esc(title)}", f"artist={esc(author)}"]
+        bounds = [c[0] for c in chapters[1:]] + [t]
+        for (start, name), end in zip(chapters, bounds):
+            lines += ["[CHAPTER]", "TIMEBASE=1/1000", f"START={int(start * 1000)}", f"END={int(end * 1000)}", f"title={esc(name)}"]
+        meta.write_text("\n".join(lines) + "\n")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav), "-i", str(meta), "-map_metadata", "1",
+                        "-map_chapters", "1", "-ac", "1", "-codec:a", "libmp3lame", "-b:a", "96k", "-id3v2_version", "3",
+                        str(out_mp3)], check=True)
+
+
+def render_natural(doc: dict, voice: dict, out_mp3: Path, engine: str, model: str = "", log=print) -> float:
+    """Whole episode with the conversation-style mix (won the 2026-12-31 test): each block (opening, chapters,
+    recap) is mixed by mix_natural; a chime and ID3 chapter marker separate blocks."""
+    speak = speaker(engine, model)
+    plan = doc["plan"]
+    blocks = [("Intro", plan["opening"])] + [(f"{n + 1}. {c['title']}", c["lines"]) for n, c in enumerate(plan["chapters"])]
+    blocks.append(("Recap", plan["recap"]))
+    audio, chapters, t = [], [], 0.0
+    for i, (name, lines) in enumerate(blocks):
+        if i:
+            pad = np.zeros(int(SR * 0.6), dtype=np.float32)
+            audio += [pad, chime(SR)]
+            t += (len(pad) + len(chime(SR))) / SR
+        chapters.append((t, name))
+        a = mix_natural(lines, voice, speak, seed=i + 1)
+        audio.append(a)
+        t += len(a) / SR
+        log(f"  tts {name[:40]}: {t / 60:.1f} min")
+    encode(np.concatenate(audio), chapters, t, out_mp3, doc["title"], doc["author"])
+    return t
+
+
 def render(segs: list[dict], out_mp3: Path, title: str, author: str, engine: str = "kokoro", model: str = "",
            log=print) -> float:
     speak = speaker(engine, model)
@@ -82,18 +120,7 @@ def render(segs: list[dict], out_mp3: Path, title: str, author: str, engine: str
         t += len(clip) / sr
         if i % 10 == 0:
             log(f"  tts {i + 1}/{len(segs)}  {t / 60:.1f} min")
-    with tempfile.TemporaryDirectory() as d:
-        wav, meta = Path(d) / "a.wav", Path(d) / "meta.txt"
-        sf.write(wav, np.concatenate(audio), sr)
-        esc = lambda x: "".join("\\" + ch if ch in "=;#\\" else ch for ch in x).replace("\n", " ")
-        lines = [";FFMETADATA1", f"title={esc(title)}", f"artist={esc(author)}"]
-        bounds = [c[0] for c in chapters[1:]] + [t]
-        for (start, name), end in zip(chapters, bounds):
-            lines += ["[CHAPTER]", "TIMEBASE=1/1000", f"START={int(start * 1000)}", f"END={int(end * 1000)}", f"title={esc(name)}"]
-        meta.write_text("\n".join(lines) + "\n")
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav), "-i", str(meta), "-map_metadata", "1",
-                        "-map_chapters", "1", "-ac", "1", "-codec:a", "libmp3lame", "-b:a", "96k", "-id3v2_version", "3",
-                        str(out_mp3)], check=True)
+    encode(np.concatenate(audio), chapters, t, out_mp3, title, author)
     return t
 
 
